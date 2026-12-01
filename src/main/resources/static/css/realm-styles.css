@@ -1213,3 +1213,75 @@ html {
     transform 0.62s ease;
 }
 
+/* =========================================================================
+   ĐỒNG BỘ GIAO DIỆN ADMIN, GIỎ HÀNG & THANH TOÁN (BẢNG, FORM, THẺ THỐNG KÊ)
+   ========================================================================= */
+
+/* Bảng dữ liệu (Quản lý Sách, Đơn Hàng, Giỏ hàng) */
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--bs-body-color);
+    --bs-table-border-color: var(--bs-border-color);
+    --bs-table-hover-bg: rgba(212, 175, 55, 0.08);
+    --bs-table-hover-color: var(--bs-body-color);
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: var(--bs-secondary-bg) !important;
+    color: var(--xian-gold) !important;
+    font-family: 'Noto Serif', Georgia, serif;
+    font-weight: 700;
+    border-bottom: 1.5px solid rgba(212, 175, 55, 0.35) !important;
+    letter-spacing: 0.3px;
+}
+
+/* Ép các class nền trắng/xám cứng của Bootstrap ăn theo theme Sáng/Tối */
+[data-bs-theme="dark"] .bg-white,
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .table-light {
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color) !important;
+}
+
+[data-bs-theme="light"] .bg-white,
+[data-bs-theme="light"] .bg-light {
+    background-color: var(--bs-body-bg) !important;
+}
+
+[data-bs-theme="dark"] .text-dark {
+    color: var(--bs-body-color) !important;
+}
+
+/* Khung Input, Select, Textarea trong Form Thanh toán & Tìm kiếm Admin */
+.form-control,
+.form-select,
+.input-group-text {
+    background-color: var(--bs-tertiary-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+.form-control::placeholder {
+    color: var(--bs-secondary-color);
+    opacity: 0.75;
+}
+
+/* Badge tồn kho, thể loại, trạng thái đơn hàng */
+.badge.bg-light,
+.badge.text-bg-light {
+    background-color: var(--bs-secondary-bg) !important;
+    color: var(--bs-body-color) !important;
+    border: 1px solid var(--bs-border-color);
+}
+
+/* Tiêu đề trang (Giỏ hàng, Thông tin giao hàng, Danh sách sách) */
+h3, h4, h5 {
+    font-family: 'Noto Serif', Georgia, serif;
+}
+
+/* Khung danh sách & thanh công cụ trên Admin */
+.border.rounded,
+.border.rounded-3 {
+    border-color: var(--bs-border-color) !important;
+}
