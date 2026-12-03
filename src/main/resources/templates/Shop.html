@@ -97,6 +97,21 @@
                                 <i class="bi bi-stars me-2 text-warning"></i> Quản lý Cảnh giới
                             </a>
                         </li>
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role) or 'STAFF'.equalsIgnoreCase(currentUser.role)}">
+                            <a class="dropdown-item" th:href="@{/admin/orders}">
+                                <i class="bi bi-receipt me-2"></i> Quản lý đơn hàng
+                            </a>
+                        </li>
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
+                            <a class="dropdown-item" th:href="@{/admin/users}">
+                                <i class="bi bi-people me-2"></i> Quản lý thành viên
+                            </a>
+                        </li>
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
+                            <a class="dropdown-item" th:href="@{/books/hienthi}">
+                                <i class="bi bi-book me-2"></i> Quản lý sách
+                            </a>
+                        </li>
                         <li>
                             <a class="dropdown-item" th:href="@{/account}">
                                 <i class="bi bi-person-badge me-2 text-primary"></i> Tài khoản & Cảnh giới
