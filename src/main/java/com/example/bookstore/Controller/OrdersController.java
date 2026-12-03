@@ -19,17 +19,19 @@ public class OrdersController {
     @Autowired
     private OrdersService ordersService;
 
-
     @GetMapping
     public String listOrders(@RequestParam(value = "status", required = false) String status,
+                             @RequestParam(value = "keyword", required = false) String keyword,
                              Model model,
                              HttpSession session) {
-        List<Orders> orders;
-        if (status != null && !status.trim().isEmpty() && !status.equalsIgnoreCase("ALL")) {
-            orders = ordersService.getOrdersByStatus(status.trim());
-        } else {
-            orders = ordersService.getAllOrders();
+
+        String selectedStatus = status;
+
+        if (selectedStatus == null || selectedStatus.trim().isEmpty()) {
+            selectedStatus = "ALL";
         }
+
+        List<Orders> orders = ordersService.searchOrders(keyword, selectedStatus);
 
         double totalRevenue = orders.stream()
                 .filter(o -> "COMPLETED".equalsIgnoreCase(o.getStatus()))
@@ -41,7 +43,8 @@ public class OrdersController {
                 .count();
 
         model.addAttribute("orders", orders);
-        model.addAttribute("selectedStatus", status != null ? status : "ALL");
+        model.addAttribute("selectedStatus", selectedStatus);
+        model.addAttribute("keyword", keyword != null ? keyword : "");
         model.addAttribute("totalRevenue", totalRevenue);
         model.addAttribute("pendingCount", pendingCount);
         model.addAttribute("currentUser", session.getAttribute("currentUser"));

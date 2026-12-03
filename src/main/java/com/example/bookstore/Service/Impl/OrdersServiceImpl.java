@@ -47,6 +47,23 @@ public class OrdersServiceImpl implements OrdersService {
     }
 
     @Override
+    public List<Orders> searchOrders(String keyword, String status) {
+        String searchKeyword = keyword != null ? keyword.trim() : null;
+
+        if (searchKeyword != null && searchKeyword.isEmpty()) {
+            searchKeyword = null;
+        }
+
+        String searchStatus = status != null ? status.trim() : null;
+
+        if (searchStatus != null && (searchStatus.isEmpty() || searchStatus.equalsIgnoreCase("ALL"))) {
+            searchStatus = null;
+        }
+
+        return ordersRepository.searchOrders(searchKeyword, searchStatus);
+    }
+
+    @Override
     public Orders getOrderById(Integer id) {
         return ordersRepository.findById(id).orElse(null);
     }
@@ -71,7 +88,7 @@ public class OrdersServiceImpl implements OrdersService {
         Orders order = new Orders();
         order.setUser(user);
         order.setOrderDate(LocalDateTime.now());
-        order.setStatus("PENDING"); // Trạng thái mặc định: Chờ xác nhận
+        order.setStatus("PENDING");
         order.setShippingAddress(shippingAddress != null ? shippingAddress.trim() : "Chưa có địa chỉ");
 
         double totalAmount = 0.0;
@@ -86,7 +103,6 @@ public class OrdersServiceImpl implements OrdersService {
             Books book = booksRepository.findById(bookId).orElse(null);
             if (book == null) continue;
 
-            // Giảm số lượng tồn kho trong database
             int currentStock = book.getQuantity();
             int newStock = Math.max(0, currentStock - quantity);
             book.setQuantity(newStock);
@@ -129,7 +145,6 @@ public class OrdersServiceImpl implements OrdersService {
     public void cancelOrder(Integer orderId) {
         Orders order = ordersRepository.findById(orderId).orElse(null);
         if (order != null && !"CANCELLED".equalsIgnoreCase(order.getStatus())) {
-            // Hoàn lại số lượng sách vào kho
             List<OrderDetails> details = orderDetailsRepository.findByOrderId(orderId);
             for (OrderDetails detail : details) {
                 Books book = detail.getBook();
@@ -143,4 +158,3 @@ public class OrdersServiceImpl implements OrdersService {
         }
     }
 }
-
