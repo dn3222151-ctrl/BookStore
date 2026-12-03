@@ -19,19 +19,11 @@ public class OrdersController {
     @Autowired
     private OrdersService ordersService;
 
-    private boolean checkAdmin(HttpSession session) {
-        User user = (User) session.getAttribute("currentUser");
-        return user != null && "ADMIN".equalsIgnoreCase(user.getRole());
-    }
 
     @GetMapping
     public String listOrders(@RequestParam(value = "status", required = false) String status,
                              Model model,
                              HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
-
         List<Orders> orders;
         if (status != null && !status.trim().isEmpty() && !status.equalsIgnoreCase("ALL")) {
             orders = ordersService.getOrdersByStatus(status.trim());
@@ -61,10 +53,6 @@ public class OrdersController {
     public String viewOrderDetail(@PathVariable("id") Integer id,
                                   Model model,
                                   HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
-
         Orders order = ordersService.getOrderById(id);
         if (order == null) {
             return "redirect:/admin/orders";
@@ -80,10 +68,6 @@ public class OrdersController {
                                @RequestParam("status") String status,
                                RedirectAttributes redirectAttributes,
                                HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
-
         try {
             ordersService.updateOrderStatus(id, status);
             redirectAttributes.addFlashAttribute("successMessage", "Cập nhật trạng thái đơn hàng #" + id + " thành công!");
@@ -98,10 +82,6 @@ public class OrdersController {
     public String cancelOrder(@PathVariable("id") Integer id,
                               RedirectAttributes redirectAttributes,
                               HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
-
         try {
             ordersService.cancelOrder(id);
             redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn hàng #" + id + " và hoàn lại số lượng sách vào kho!");
@@ -112,4 +92,3 @@ public class OrdersController {
         return "redirect:/admin/orders";
     }
 }
-

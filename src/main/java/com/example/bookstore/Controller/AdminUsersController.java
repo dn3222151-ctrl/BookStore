@@ -28,18 +28,10 @@ public class AdminUsersController {
     @Autowired
     private OrdersService ordersService;
 
-    private boolean isAdmin(HttpSession session) {
-        User user = (User) session.getAttribute("currentUser");
-        return user != null && "ADMIN".equalsIgnoreCase(user.getRole());
-    }
 
     @GetMapping
     @Transactional(readOnly = true)
     public String manageUsers(Model model, HttpSession session) {
-        if (!isAdmin(session)) {
-            return "redirect:/login";
-        }
-
         List<User> users = userRepository.findAll();
         Map<Integer, CultivationHelper.RealmInfo> userRealmMap = new HashMap<>();
 
@@ -62,10 +54,6 @@ public class AdminUsersController {
                               @RequestParam("customRealm") String customRealm,
                               HttpSession session,
                               RedirectAttributes redirectAttributes) {
-        if (!isAdmin(session)) {
-            return "redirect:/login";
-        }
-
         Optional<User> opt = userRepository.findById(userId);
         if (opt.isPresent()) {
             User target = opt.get();

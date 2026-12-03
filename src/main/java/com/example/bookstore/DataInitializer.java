@@ -63,6 +63,17 @@ public class DataInitializer implements CommandLineRunner {
             customerUser = userRepository.findByUsername("khachhang").orElse(null);
         }
 
+        if (userRepository.findByUsername("nhanvien").isEmpty()) {
+            User staffUser = new User();
+            staffUser.setUsername("nhanvien");
+            staffUser.setPassword("123456");
+            staffUser.setFullName("Nhân Viên Cửa Hàng");
+            staffUser.setEmail("nhanvien@bookstore.com");
+            staffUser.setRole("STAFF");
+            userRepository.save(staffUser);
+            System.out.println("✅ Đã khởi tạo tài khoản mặc định: nhanvien/123456 (STAFF)");
+        }
+
         // 2. Khởi tạo thêm thể loại nếu thiếu
         Categories itCat = categoriesRepository.findByNameContainingIgnoreCase("IT").stream().findFirst().orElse(null);
         if (itCat == null) {

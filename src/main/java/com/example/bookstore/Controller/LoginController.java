@@ -1,5 +1,6 @@
 package com.example.bookstore.Controller;
 
+import com.example.bookstore.Entity.Role;
 import com.example.bookstore.Entity.User;
 import com.example.bookstore.Request.LoginRequest;
 import com.example.bookstore.Request.RegisterRequest;
@@ -29,10 +30,7 @@ public class LoginController {
                                 HttpSession session) {
         User currentUser = (User) session.getAttribute("currentUser");
         if (currentUser != null) {
-            if ("ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-                return "redirect:/books/hienthi";
-            }
-            return "redirect:/shop";
+            return redirectByRole(currentUser);
         }
 
         if (logout != null) {
@@ -64,13 +62,17 @@ public class LoginController {
 
         User user = response.getUser();
         session.setAttribute("currentUser", user);
+        return redirectByRole(user);
+    }
 
-        // Chuyển hướng theo vai trò (Role)
-        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+    private String redirectByRole(User user) {
+        if (Role.hasRole(user, Role.ADMIN)) {
             return "redirect:/books/hienthi";
-        } else {
-            return "redirect:/shop";
         }
+        if (Role.hasRole(user, Role.STAFF)) {
+            return "redirect:/admin/orders";
+        }
+        return "redirect:/shop";
     }
 
     @GetMapping("/register")

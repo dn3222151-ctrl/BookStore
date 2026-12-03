@@ -26,20 +26,12 @@ public class BooksController {
     @Autowired
     private CategoriesService categoriesService;
 
-    private boolean checkAdmin(HttpSession session) {
-        User user = (User) session.getAttribute("currentUser");
-        return user != null && "ADMIN".equalsIgnoreCase(user.getRole());
-    }
 
     @GetMapping("/hienthi")
     public String hienThi(@RequestParam(value = "keyword", required = false) String keyword,
                           @RequestParam(value = "categoryId", required = false) Integer categoryId,
                           Model model,
                           HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
-
         List<BooksReponse> listBook;
         if ((keyword != null && !keyword.trim().isEmpty()) || (categoryId != null && categoryId > 0)) {
             listBook = booksService.searchAndFilter(keyword, categoryId)
@@ -69,9 +61,6 @@ public class BooksController {
 
     @GetMapping("/add")
     public String showAddPage(Model model, HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
         model.addAttribute("newBook", new BookRequest());
         model.addAttribute("listcategories", categoriesService.getAllCategories());
         return "Add/addBooks";
@@ -81,9 +70,6 @@ public class BooksController {
     public String addBooks(@ModelAttribute("newBook") BookRequest bookRequest,
                            RedirectAttributes redirectAttributes,
                            HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
         try {
             bookRequest.setImageUrl(ImageUrlHelper.resolveImageUrl(bookRequest.getImageUrl()));
             booksService.addBooks(bookRequest);
@@ -96,9 +82,6 @@ public class BooksController {
 
     @GetMapping("/edit/{id}")
     public String showEditPage(@PathVariable("id") int id, Model model, HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
         Books book = booksService.getById(id);
         if (book == null) {
             return "redirect:/books/hienthi";
@@ -124,9 +107,6 @@ public class BooksController {
     public String updateBooks(@ModelAttribute BookRequest bookRequest,
                               RedirectAttributes redirectAttributes,
                               HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
         try {
             bookRequest.setImageUrl(ImageUrlHelper.resolveImageUrl(bookRequest.getImageUrl()));
             booksService.updateBooks(bookRequest);
@@ -141,9 +121,6 @@ public class BooksController {
     public String removeBooks(@PathVariable("id") Integer id,
                               RedirectAttributes redirectAttributes,
                               HttpSession session) {
-        if (!checkAdmin(session)) {
-            return "redirect:/login";
-        }
         try {
             booksService.deleteBooks(id);
             redirectAttributes.addFlashAttribute("successMessage", "Đã xóa sách thành công!");
