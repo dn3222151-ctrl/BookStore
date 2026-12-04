@@ -7,19 +7,14 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script>
-        (function () {
-            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
-        })();
-    </script>
+    <script th:src="@{/js/bookstore-theme.js}"></script>
     <style>
         body { font-size: 14px; }
         .book-img-wrapper { height: 220px; background: var(--bs-tertiary-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; }
         .book-img-wrapper img { max-height: 100%; max-width: 100%; object-fit: cover; }
     </style>
 </head>
-<body class="bg-body-tertiary">
+<body class="bg-body-tertiary" data-book-catalog data-realm-intro>
 
 <!-- Thẻ theo dõi Đột phá Cảnh giới -->
 <div th:if="${currentUser != null and currentRealm != null}" id="realm-tracker"
@@ -35,22 +30,23 @@
         <a class="navbar-brand fw-semibold" th:href="@{/shop}">
             <i class="bi bi-book-half me-1"></i> BookStore
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#shopNav">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#shopNav" aria-controls="shopNav" aria-expanded="false" aria-label="Mở điều hướng">
             <span class="navbar-toggler-icon"></span>
         </button>
 
         <div class="collapse navbar-collapse" id="shopNav">
             <!-- Search bar -->
             <form th:action="@{/shop}" method="get" class="d-flex mx-auto my-2 my-lg-0" style="max-width: 440px; width: 100%;">
+                <input type="hidden" name="categoryId" th:value="${selectedCategory}" th:if="${selectedCategory != null and selectedCategory > 0}">
                 <div class="input-group input-group-sm">
-                    <input type="text" name="keyword" th:value="${keyword}" class="form-control" placeholder="Tìm kiếm sách...">
-                    <button class="btn btn-outline-secondary" type="submit">
+                    <input type="text" name="keyword" maxlength="255" aria-label="Tìm kiếm sách" th:value="${keyword}" class="form-control" placeholder="Tìm kiếm sách...">
+                    <button class="btn btn-outline-secondary" type="submit" aria-label="Tìm sách">
                         <i class="bi bi-search"></i>
                     </button>
                 </div>
             </form>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <!-- Diễn đàn -->
                 <a th:href="@{/forum}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-chat-dots me-1"></i> Diễn đàn
@@ -58,12 +54,12 @@
 
                 <!-- Kệ sách -->
                 <a th:href="@{/shop/cart}" class="btn btn-outline-secondary btn-sm position-relative">
-                    <i class="bi bi-bookshelf me-1"></i> Kệ sách
+                    <i class="bi bi-bookshelf me-1"></i> Giỏ hàng
                     <span th:if="${cartCount > 0}" class="badge bg-danger position-absolute top-0 start-100 translate-middle" th:text="${cartCount}">0</span>
                 </a>
 
                 <!-- Nút đổi Sáng/Tối nhanh cho khách chưa login -->
-                <button th:if="${currentUser == null}" type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleTheme()" title="Đổi nền Sáng/Tối">
+                <button th:if="${currentUser == null}" type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Đổi nền sáng hoặc tối" title="Đổi nền Sáng/Tối">
                     <i class="bi bi-circle-half"></i>
                 </button>
 
@@ -73,7 +69,7 @@
                             th:classappend="${currentRealm != null ? currentRealm.frameClass : ''}"
                             type="button" data-bs-toggle="dropdown">
                         <i class="bi bi-person-circle fs-5"></i>
-                        <div class="text-start">
+                        <div class="text-start xian-wrap">
                             <span class="d-block"
                                   th:classappend="${currentRealm != null ? currentRealm.nameClass : ''}"
                                   th:text="${currentUser.fullName}">Người dùng</span>
@@ -87,27 +83,22 @@
                             <span class="badge mb-1" th:classappend="${currentRealm.badgeClass}" th:text="${currentRealm.name}">Cảnh giới</span>
                             <div class="small text-body-secondary" th:text="'Ưu đãi giảm ' + ${currentRealm.discountPercent} + '% đơn hàng'"></div>
                         </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
-                            <a class="dropdown-item" th:href="@{/books/hienthi}">
-                                <i class="bi bi-speedometer2 me-2"></i> Trang quản trị
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
+                            <a class="dropdown-item" th:href="@{/admin/users}">
+                                <i class="bi bi-people me-2" aria-hidden="true"></i> Quản lý thành viên
                             </a>
                         </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
                             <a class="dropdown-item" th:href="@{/admin/users}">
                                 <i class="bi bi-stars me-2 text-warning"></i> Quản lý Cảnh giới
                             </a>
                         </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role) or 'STAFF'.equalsIgnoreCase(currentUser.role)}">
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role)) or 'STAFF'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
                             <a class="dropdown-item" th:href="@{/admin/orders}">
                                 <i class="bi bi-receipt me-2"></i> Quản lý đơn hàng
                             </a>
                         </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
-                            <a class="dropdown-item" th:href="@{/admin/users}">
-                                <i class="bi bi-people me-2"></i> Quản lý thành viên
-                            </a>
-                        </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(currentUser.role)}">
+                        <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role)) or 'STAFF'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
                             <a class="dropdown-item" th:href="@{/books/hienthi}">
                                 <i class="bi bi-book me-2"></i> Quản lý sách
                             </a>
@@ -128,9 +119,9 @@
                             </a>
                         </li>
                         <li>
-                            <button type="button" class="dropdown-item" onclick="toggleTheme()">
-                                <i class="bi bi-moon-stars me-2" id="themeIcon"></i>
-                                <span id="themeText">Nền Tối / Sáng</span>
+                            <button type="button" class="dropdown-item" data-theme-toggle>
+                                <i class="bi bi-moon-stars me-2"></i>
+                                <span>Đổi nền</span>
                             </button>
                         </li>
                         <li><hr class="dropdown-divider"></li>
@@ -157,11 +148,11 @@
    
     <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="bi bi-check-circle me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
     <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show" role="alert">
         <i class="bi bi-exclamation-triangle me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
 
 
@@ -180,7 +171,7 @@
                 <p class="text-body-secondary mb-3">
                     Chào mừng bạn đến với BookStore — nơi hội tụ những đầu sách về Công nghệ, Manga, Kinh tế và Văn học.
                 </p>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                     <a th:href="@{/shop}" class="btn btn-dark btn-sm">Khám phá ngay</a>
                     <a th:href="@{/forum}" class="btn btn-outline-secondary btn-sm">Vào Diễn đàn</a>
                     <a th:if="${currentUser == null}" th:href="@{/register}" class="btn btn-outline-secondary btn-sm">Đăng ký thành viên</a>
@@ -195,12 +186,12 @@
 
     <div class="d-flex flex-wrap gap-2 mb-4 align-items-center">
         <span class="small text-body-secondary me-1">Thể loại:</span>
-        <a th:href="@{/shop}" class="btn btn-sm"
-           th:classappend="${selectedCategory == null ? 'btn-dark' : 'btn-outline-secondary'}">
+        <a th:href="${#strings.isEmpty(keyword)} ? @{/shop} : @{/shop(keyword=${keyword})}" class="btn btn-sm"
+           th:classappend="${selectedCategory == null or selectedCategory <= 0 ? 'btn-dark' : 'btn-outline-secondary'}">
             Tất cả
         </a>
         <a th:each="cat : ${categories}"
-           th:href="@{/shop(categoryId=${cat.id})}"
+           th:href="${#strings.isEmpty(keyword)} ? @{/shop(categoryId=${cat.id})} : @{/shop(categoryId=${cat.id},keyword=${keyword})}"
            class="btn btn-sm"
            th:classappend="${selectedCategory == cat.id ? 'btn-dark' : 'btn-outline-secondary'}"
            th:text="${cat.name}">
@@ -218,11 +209,9 @@
 
         <div th:each="book : ${books}" class="col-sm-6 col-md-4 col-lg-3">
             <div class="card h-100">
-                <a th:href="@{/shop/book/{id}(id=${book.id})}" class="book-img-wrapper border-bottom text-decoration-none">
-                    <img th:src="${book.imageUrl != null and !book.imageUrl.isEmpty() ? book.imageUrl : ''}"
-                         referrerpolicy="no-referrer"
-                         alt="Cover"
-                         onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22260%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%23dee2e6%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%236c757d%22 font-family=%22sans-serif%22 font-size=%2214%22%3ECh%C6%B0a c%C3%B3 b%C3%ACa%3C/text%3E%3C/svg%3E';">
+                <a th:href="@{/shop/book/{id}(id=${book.id})}" th:aria-label="|Xem sách ${book.title}|" class="book-img-wrapper border-bottom text-decoration-none">
+                    <img th:if="${book.imageUrl != null and !book.imageUrl.isEmpty() and (#strings.startsWith(book.imageUrl, 'https://') or #strings.startsWith(book.imageUrl, 'http://') or #strings.startsWith(book.imageUrl, '/'))}" th:src="@{${book.imageUrl}}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                    <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Chưa có bìa</span>
                 </a>
 
                 <div class="card-body d-flex flex-column p-3">
@@ -277,36 +266,5 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/realm-effects.js}"></script>
-<script>
-    function updateThemeLabel() {
-        const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
-        const textEl = document.getElementById('themeText');
-        const iconEl = document.getElementById('themeIcon');
-        if (textEl && iconEl) {
-            if (current === 'dark') {
-                textEl.textContent = 'Chuyển sang nền Sáng';
-                iconEl.className = 'bi bi-sun me-2 text-warning';
-            } else {
-                textEl.textContent = 'Chuyển sang nền Tối';
-                iconEl.className = 'bi bi-moon-stars me-2';
-            }
-        }
-    }
-
-    function toggleTheme(e) {
-        if (typeof toggleThemeWithRipple === 'function') {
-            toggleThemeWithRipple(e || window.event);
-        } else {
-            const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
-            const next = current === 'dark' ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-bs-theme', next);
-            localStorage.setItem('bookstore-theme', next);
-            updateThemeLabel();
-        }
-    }
-
-
-    document.addEventListener('DOMContentLoaded', updateThemeLabel);
-</script>
 </body>
 </html>

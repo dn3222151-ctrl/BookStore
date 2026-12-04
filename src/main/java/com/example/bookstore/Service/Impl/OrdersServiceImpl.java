@@ -3,9 +3,11 @@ package com.example.bookstore.Service.Impl;
 import com.example.bookstore.Entity.Books;
 import com.example.bookstore.Entity.OrderDetails;
 import com.example.bookstore.Entity.Orders;
+import com.example.bookstore.Entity.OrderStatus;
+import com.example.bookstore.Service.OrderRejectedException;
+import java.math.BigDecimal;
 import com.example.bookstore.Entity.User;
 import com.example.bookstore.Repository.BooksRepository;
-import com.example.bookstore.Repository.OrderDetailsRepository;
 import com.example.bookstore.Repository.OrdersRepository;
 import com.example.bookstore.Repository.UserRepository;
 import com.example.bookstore.Service.OrdersService;
@@ -23,9 +25,6 @@ public class OrdersServiceImpl implements OrdersService {
 
     @Autowired
     private OrdersRepository ordersRepository;
-
-    @Autowired
-    private OrderDetailsRepository orderDetailsRepository;
 
     @Autowired
     private BooksRepository booksRepository;
@@ -59,88 +58,112 @@ public class OrdersServiceImpl implements OrdersService {
     @Override
     @Transactional
     public Orders createOrder(Integer userId, String shippingAddress, Map<Integer, Integer> cartItems) {
-        if (cartItems == null || cartItems.isEmpty()) {
-            throw new IllegalArgumentException("Giỏ hàng đang trống, không thể tạo đơn hàng!");
+        return createOrder(userId, shippingAddress, cartItems, 0);
+    }
+
+    @Override
+    @Transactional
+    public Orders createOrder(Integer userId, String shippingAddress, Map<Integer, Integer> cartItems, int discountPercent) {
+        if (cartItems == null || cartItems.isEmpty()) throw new OrderRejectedException("Giỏ hàng đang trống.");
+        if (shippingAddress == null || shippingAddress.isBlank() || shippingAddress.length() > 255) {
+            throw new OrderRejectedException("Thông tin giao hàng không hợp lệ.");
+        }
+        if (discountPercent < 0 || discountPercent > 100) throw new OrderRejectedException("Ưu đãi không hợp lệ.");
+        for (var entry : cartItems.entrySet()) {
+            if (entry.getKey() == null || entry.getKey() <= 0 || entry.getValue() == null || entry.getValue() <= 0) {
+                throw new OrderRejectedException("Giỏ hàng có sách hoặc số lượng không hợp lệ.");
+            }
         }
 
-        User user = null;
-        if (userId != null && userId > 0) {
-            user = userRepository.findById(userId).orElse(null);
-        }
-
+        User user = userId == null ? null : userRepository.findById(userId)
+                .orElseThrow(() -> new OrderRejectedException("Tài khoản đặt hàng không tồn tại."));
         Orders order = new Orders();
         order.setUser(user);
         order.setOrderDate(LocalDateTime.now());
-        order.setStatus("PENDING"); // Trạng thái mặc định: Chờ xác nhận
-        order.setShippingAddress(shippingAddress != null ? shippingAddress.trim() : "Chưa có địa chỉ");
+        order.setStatus(OrderStatus.PENDING.name());
+        order.setShippingAddress(shippingAddress);
 
-        double totalAmount = 0.0;
-        List<OrderDetails> detailsList = new ArrayList<>();
-
-        for (Map.Entry<Integer, Integer> entry : cartItems.entrySet()) {
-            Integer bookId = entry.getKey();
-            Integer quantity = entry.getValue();
-
-            if (quantity == null || quantity <= 0) continue;
-
-            Books book = booksRepository.findById(bookId).orElse(null);
-            if (book == null) continue;
-
-            // Giảm số lượng tồn kho trong database
-            int currentStock = book.getQuantity();
-            int newStock = Math.max(0, currentStock - quantity);
-            book.setQuantity(newStock);
-            booksRepository.save(book);
-
+        BigDecimal total = BigDecimal.ZERO;
+        List<OrderDetails> details = new ArrayList<>();
+        for (Integer bookId : cartItems.keySet().stream().sorted().toList()) {
+            int quantity = cartItems.get(bookId);
+            Books book = lockBook(bookId);
+            if (book.getQuantity() < quantity) {
+                throw new OrderRejectedException("Sách “" + book.getTitle() + "” chỉ còn " + book.getQuantity() + " cuốn.");
+            }
+            BigDecimal price = BigDecimal.valueOf(book.getPrice());
+            if (price.signum() <= 0) throw new OrderRejectedException("Giá sách “" + book.getTitle() + "” không hợp lệ.");
+            total = total.add(price.multiply(BigDecimal.valueOf(quantity)));
             OrderDetails detail = new OrderDetails();
             detail.setOrder(order);
             detail.setBook(book);
             detail.setQuantity(quantity);
             detail.setPrice(book.getPrice());
-
-            totalAmount += book.getPrice() * quantity;
-            detailsList.add(detail);
+            details.add(detail);
         }
 
-        order.setTotalAmount(totalAmount);
-        order.setOrderDetails(detailsList);
-
-        Orders savedOrder = ordersRepository.save(order);
-        for (OrderDetails detail : detailsList) {
-            detail.setOrder(savedOrder);
-            orderDetailsRepository.save(detail);
+        BigDecimal discount = total.multiply(BigDecimal.valueOf(discountPercent))
+                .movePointLeft(2).setScale(0, java.math.RoundingMode.HALF_UP);
+        BigDecimal finalAmount = total.subtract(discount).max(BigDecimal.ZERO);
+        if (finalAmount.compareTo(new BigDecimal("9999999999.99")) > 0) {
+            throw new OrderRejectedException("Tổng đơn hàng vượt giới hạn cho phép.");
         }
-
-        return savedOrder;
+        for (OrderDetails detail : details) {
+            Books book = detail.getBook();
+            book.setQuantity(book.getQuantity() - detail.getQuantity());
+        }
+        order.setTotalAmount(finalAmount.doubleValue());
+        order.setOrderDetails(details);
+        return ordersRepository.saveAndFlush(order);
     }
 
     @Override
     @Transactional
     public void updateOrderStatus(Integer orderId, String newStatus) {
-        Orders order = ordersRepository.findById(orderId).orElse(null);
-        if (order != null && newStatus != null) {
-            order.setStatus(newStatus.trim());
-            ordersRepository.save(order);
+        OrderStatus next;
+        try {
+            next = OrderStatus.valueOf(newStatus);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new OrderRejectedException("Trạng thái đơn hàng không hợp lệ.");
         }
+        Orders order = ordersRepository.findForUpdate(orderId)
+                .orElseThrow(() -> new OrderRejectedException("Đơn hàng không tồn tại."));
+        String current = order.getStatus();
+        if (next.name().equals(current)) return;
+        boolean allowed = switch (next) {
+            case CONFIRMED -> "PENDING".equals(current);
+            case SHIPPING -> "CONFIRMED".equals(current);
+            case COMPLETED -> "SHIPPING".equals(current);
+            case CANCELLED -> "PENDING".equals(current) || "CONFIRMED".equals(current) || "SHIPPING".equals(current);
+            case PENDING -> false;
+        };
+        if (!allowed) throw new OrderRejectedException("Không thể chuyển đơn hàng sang trạng thái đã chọn.");
+
+        if (next == OrderStatus.CANCELLED) {
+            Map<Integer, Long> quantities = new java.util.TreeMap<>();
+            for (OrderDetails detail : order.getOrderDetails()) {
+                if (detail.getBook() != null) quantities.merge(detail.getBook().getId(), (long) detail.getQuantity(), Long::sum);
+            }
+            for (var entry : quantities.entrySet()) {
+                Books book = lockBook(entry.getKey());
+                long restored = (long) book.getQuantity() + entry.getValue();
+                if (restored > Integer.MAX_VALUE) {
+                    throw new OrderRejectedException("Không thể hoàn kho sách “" + book.getTitle() + "” vì vượt giới hạn tồn kho.");
+                }
+                book.setQuantity((int) restored);
+            }
+        }
+        order.setStatus(next.name());
     }
 
     @Override
     @Transactional
     public void cancelOrder(Integer orderId) {
-        Orders order = ordersRepository.findById(orderId).orElse(null);
-        if (order != null && !"CANCELLED".equalsIgnoreCase(order.getStatus())) {
-            // Hoàn lại số lượng sách vào kho
-            List<OrderDetails> details = orderDetailsRepository.findByOrderId(orderId);
-            for (OrderDetails detail : details) {
-                Books book = detail.getBook();
-                if (book != null) {
-                    book.setQuantity(book.getQuantity() + detail.getQuantity());
-                    booksRepository.save(book);
-                }
-            }
-            order.setStatus("CANCELLED");
-            ordersRepository.save(order);
-        }
+        updateOrderStatus(orderId, OrderStatus.CANCELLED.name());
+    }
+
+    private Books lockBook(Integer bookId) {
+        return booksRepository.findForUpdate(bookId)
+                .orElseThrow(() -> new OrderRejectedException("Sách mã #" + bookId + " không còn tồn tại."));
     }
 }
-

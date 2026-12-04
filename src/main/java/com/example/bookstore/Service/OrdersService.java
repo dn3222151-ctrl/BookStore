@@ -17,6 +17,8 @@ public interface OrdersService {
 
     Orders createOrder(Integer userId, String shippingAddress, Map<Integer, Integer> cartItems);
 
+    Orders createOrder(Integer userId, String shippingAddress, Map<Integer, Integer> cartItems, int discountPercent);
+
     void updateOrderStatus(Integer orderId, String newStatus);
 
     void cancelOrder(Integer orderId);

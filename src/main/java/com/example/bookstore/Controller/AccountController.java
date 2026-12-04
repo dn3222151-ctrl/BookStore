@@ -1,5 +1,10 @@
 package com.example.bookstore.Controller;
 
+import com.example.bookstore.Request.CustomerForms;
+import com.example.bookstore.Request.FormRules;
+import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
+
 import com.example.bookstore.Entity.Books;
 import com.example.bookstore.Entity.OrderDetails;
 import com.example.bookstore.Entity.Orders;
@@ -79,20 +84,27 @@ public class AccountController {
     }
 
     @PostMapping("/update-profile")
-    public String updateProfile(@RequestParam("fullName") String fullName,
-                                @RequestParam("email") String email,
-                                HttpSession session,
+    public String updateProfile(@Valid @ModelAttribute("profileInput") CustomerForms.Profile input,
+                                BindingResult errors, HttpSession session,
                                 RedirectAttributes redirectAttributes) {
         User sessionUser = (User) session.getAttribute("currentUser");
         if (sessionUser == null) {
             return "redirect:/login";
         }
 
+        if (!errors.hasFieldErrors("email") && userRepository.existsByEmailIgnoreCaseAndIdNot(input.getEmail().strip(), sessionUser.getId())) {
+            errors.rejectValue("email", "duplicate", "Email đã được sử dụng bởi tài khoản khác.");
+        }
+        if (errors.hasErrors()) {
+            redirectAttributes.addFlashAttribute("profileInput", input);
+            redirectAttributes.addFlashAttribute("fieldErrors", FormRules.errors(errors));
+            return "redirect:/account";
+        }
         Optional<User> opt = userRepository.findById(sessionUser.getId());
         if (opt.isPresent()) {
             User user = opt.get();
-            user.setFullName(fullName.trim());
-            user.setEmail(email.trim());
+            user.setFullName(input.getFullName().strip());
+            user.setEmail(input.getEmail().strip());
             userRepository.save(user);
             session.setAttribute("currentUser", user);
             redirectAttributes.addFlashAttribute("successMessage", "Cập nhật thông tin cá nhân thành công!");
@@ -101,34 +113,31 @@ public class AccountController {
     }
 
     @PostMapping("/change-password")
-    public String changePassword(@RequestParam("oldPassword") String oldPassword,
-                                 @RequestParam("newPassword") String newPassword,
-                                 @RequestParam("confirmPassword") String confirmPassword,
-                                 HttpSession session,
+    public String changePassword(@Valid @ModelAttribute("passwordInput") CustomerForms.Password input,
+                                 BindingResult errors, HttpSession session,
                                  RedirectAttributes redirectAttributes) {
         User sessionUser = (User) session.getAttribute("currentUser");
         if (sessionUser == null) {
             return "redirect:/login";
         }
 
-        if (newPassword == null || newPassword.length() < 4) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Mật khẩu mới phải có ít nhất 4 ký tự!");
-            return "redirect:/account";
+        if (!errors.hasFieldErrors("newPassword") && !errors.hasFieldErrors("confirmPassword")
+                && !input.getNewPassword().strip().equals(input.getConfirmPassword().strip())) {
+            errors.rejectValue("confirmPassword", "mismatch", "Mật khẩu xác nhận không khớp.");
         }
-
-        if (!newPassword.equals(confirmPassword)) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Mật khẩu xác nhận không khớp!");
+        if (errors.hasErrors()) {
+            redirectAttributes.addFlashAttribute("fieldErrors", FormRules.errors(errors));
             return "redirect:/account";
         }
 
         Optional<User> opt = userRepository.findById(sessionUser.getId());
         if (opt.isPresent()) {
             User user = opt.get();
-            if (!user.getPassword().equals(oldPassword)) {
-                redirectAttributes.addFlashAttribute("errorMessage", "Mật khẩu hiện tại không đúng!");
+            if (!user.getPassword().equals(input.getOldPassword().strip())) {
+                redirectAttributes.addFlashAttribute("fieldErrors", Map.of("oldPassword", "Mật khẩu hiện tại không đúng."));
                 return "redirect:/account";
             }
-            user.setPassword(newPassword);
+            user.setPassword(input.getNewPassword().strip());
             userRepository.save(user);
             session.setAttribute("currentUser", user);
             redirectAttributes.addFlashAttribute("successMessage", "Đổi mật khẩu thành công!");

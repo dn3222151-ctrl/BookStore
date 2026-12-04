@@ -1,120 +1,308 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${book.title} + ' - BookStore'">Chi Tiết Sách - BookStore</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
+    <script th:src="@{/js/bookstore-theme.js}"></script>
     <style>
-        /* Chỉ 2 dòng CSS tùy chỉnh */
-        body { font-size: 14px; background-color: #f8f9fa; }
-        .detail-img { max-height: 420px; width: 100%; object-fit: cover; }
+        .book-detail-page {
+            --detail-ornament: rgba(181, 137, 50, 0.4);
+            --detail-jade: #1f453b;
+            --detail-ink: #101615;
+            --detail-gilt: #f5d98e;
+            min-height: 100vh;
+        }
+
+        .book-detail-page .navbar-brand { color: var(--xian-accent) !important; }
+        .book-detail-page .detail-nav .btn { min-height: 38px; }
+
+        .detail-shell { max-width: 1180px; }
+
+        .detail-panel {
+            padding: clamp(1.25rem, 4vw, 3.5rem);
+            border-radius: .75rem;
+        }
+
+        .detail-panel > .xian-corner { z-index: 2; }
+
+        .detail-cover-stage {
+            display: grid;
+            place-items: center;
+            padding: clamp(1.5rem, 4vw, 3rem);
+            background:
+                repeating-radial-gradient(circle at center, transparent 0 34px, rgba(245, 217, 142, .09) 35px 36px, transparent 37px 54px),
+                radial-gradient(ellipse at 45% 30%, var(--detail-jade), var(--detail-ink));
+            border: 1px solid var(--detail-ornament);
+            border-radius: .375rem;
+        }
+
+        .detail-cover-frame {
+            position: relative;
+            width: min(100%, 17rem);
+            padding: .625rem;
+            background: var(--detail-ink);
+            border: 1px solid var(--detail-gilt);
+            box-shadow: 0 0 0 4px var(--detail-ink), 0 0 0 5px var(--detail-ornament), 0 18px 30px #0007;
+        }
+
+        .detail-cover-frame > .xian-corner { z-index: 1; }
+
+        .detail-cover-frame .xian-mini-seal {
+            position: absolute;
+            z-index: 2;
+            right: -.625rem;
+            bottom: -.625rem;
+            margin: 0;
+            padding: .375rem .5rem;
+            border: 3px double #f6c4ac;
+            background: #9b2c26;
+        }
+
+        .detail-cover {
+            display: grid;
+            place-items: center;
+            aspect-ratio: 3 / 4;
+        }
+
+        .detail-cover img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .detail-cover img + .detail-cover-placeholder {
+            display: none;
+        }
+
+        .detail-cover-placeholder {
+            display: grid;
+            justify-items: center;
+            gap: .25rem;
+            padding: .5rem;
+            color: var(--bs-secondary-color);
+            text-align: center;
+            font-size: .875rem;
+        }
+
+        .detail-cover-placeholder .bi { font-size: 1.75rem; }
+
+        .detail-title {
+            font-size: clamp(1.9rem, 4.4vw, 3.25rem);
+            line-height: 1.15;
+        }
+
+        .detail-title,
+        .detail-category,
+        .detail-description,
+        .related-title { overflow-wrap: anywhere; }
+
+        .detail-category {
+            display: inline-block;
+            max-width: 100%;
+            padding: .25rem .75rem;
+            border: 1px solid var(--detail-ornament);
+            background: var(--bs-tertiary-bg);
+            color: var(--xian-accent);
+            font-size: .875rem;
+        }
+
+        .detail-price-panel {
+            border-top: 1px solid var(--detail-ornament);
+            border-bottom: 1px solid var(--detail-ornament);
+            background: var(--bs-tertiary-bg);
+        }
+
+        .detail-stock {
+            padding: .25rem .625rem;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 1rem;
+            font-size: .875rem;
+        }
+
+        .detail-description { line-height: 1.75; }
+        .detail-quantity { width: 6rem; }
+
+        .detail-section-heading {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+        }
+
+        .detail-section-heading::after {
+            content: "";
+            height: 1px;
+            flex: 1;
+            background: linear-gradient(90deg, var(--detail-ornament), transparent);
+        }
+
+        .related-cover-mat {
+            display: grid;
+            justify-items: center;
+            padding: .75rem;
+            background: var(--bs-tertiary-bg);
+            border-bottom: 1px solid var(--detail-ornament);
+        }
+
+        .related-cover-mat .detail-cover {
+            width: min(100%, 8.5rem);
+            border: 1px solid var(--detail-ornament);
+        }
+
+        @media (max-width: 575.98px) {
+            .detail-cover-frame { width: min(100%, 12rem); }
+            .book-detail-page .xian-floating-dock { right: .5rem; bottom: .5rem; }
+        }
+
     </style>
 </head>
-<body>
+<body class="book-detail-page bg-body-tertiary d-flex flex-column" data-book-catalog>
 
-<!-- Navbar: nền trắng, viền dưới mảnh -->
-<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
-    <div class="container">
-        <a class="navbar-brand fw-semibold text-dark" th:href="@{/shop}">
-            <i class="bi bi-book-half me-1"></i> BookStore
+<nav class="navbar bg-body sticky-top detail-nav" aria-label="Điều hướng chính">
+    <div class="container detail-shell">
+        <a class="navbar-brand fw-bold" th:href="@{/shop}">
+            <i class="bi bi-book-half me-1" aria-hidden="true"></i> BookStore
         </a>
-        <div class="ms-auto d-flex align-items-center gap-2">
-            <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left"></i> Quay lại
+        <div class="d-flex align-items-center gap-2">
+            <a th:href="@{/shop/cart}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2">
+                <i class="bi bi-bookshelf" aria-hidden="true"></i> Giỏ hàng
+                <span th:if="${cartCount > 0}" class="badge bg-danger rounded-pill" th:text="${cartCount}">0</span>
             </a>
-            <a th:href="@{/shop/cart}" class="btn btn-outline-secondary btn-sm position-relative">
-                <i class="bi bi-cart3 me-1"></i> Giỏ hàng
-                <span th:if="${cartCount > 0}" class="badge bg-dark rounded-pill" th:text="${cartCount}">0</span>
-            </a>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
         </div>
     </div>
 </nav>
 
-<div class="container py-4">
+<main class="container detail-shell py-4 py-lg-5 flex-grow-1">
+    <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Quay lại hiệu sách
+    </a>
 
-    <!-- Flash Messages -->
     <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i> <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
     <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i> <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
 
-    <!-- Chi tiết sách -->
-    <div class="card p-4 mb-4">
-        <div class="row g-4 align-items-start">
-            <div class="col-md-4 text-center">
-                <img th:src="${book.imageUrl != null and !book.imageUrl.isEmpty() ? book.imageUrl : 'https://via.placeholder.com/350x450'}"
-                     class="detail-img border" alt="Cover"
-                     onerror="this.src='https://via.placeholder.com/350x450?text=No+Cover'">
+    <article class="xian-banner detail-panel" aria-labelledby="book-title">
+        <span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-br" aria-hidden="true"></span>
+
+        <div class="row gx-lg-5 gy-4 align-items-start xian-banner-corners">
+            <div class="col-md-5">
+                <div class="detail-cover-stage">
+                    <div class="detail-cover-frame">
+                        <div class="detail-cover book-img-wrapper">
+                            <img th:if="${book.imageUrl != null and !book.imageUrl.isEmpty() and (#strings.startsWith(book.imageUrl, 'https://') or #strings.startsWith(book.imageUrl, 'http://') or #strings.startsWith(book.imageUrl, '/'))}" th:src="@{${book.imageUrl}}"
+                                 th:alt="|Bìa sách ${book.title}|" referrerpolicy="no-referrer"
+                                 onerror="this.remove()">
+                            <span class="detail-cover-placeholder">
+                                <i class="bi bi-journal-bookmark" aria-hidden="true"></i> Chưa có bìa
+                            </span>
+                        </div>
+                        <span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+                        <span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+                        <span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+                        <span class="xian-corner xian-corner-br" aria-hidden="true"></span>
+                        <span class="xian-mini-seal" aria-hidden="true">Tàng Kinh</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="col-md-8">
-                <span class="badge border text-dark fw-normal mb-2"
+            <div class="col-md-7">
+                <span class="detail-category rounded-pill mb-3"
                       th:text="${book.categories != null ? book.categories.name : 'Khác'}">IT</span>
+                <h1 id="book-title" class="detail-title xian-serif-title fw-bold mb-2"
+                    th:text="${book.title}">Tiêu đề cuốn sách</h1>
+                <p class="text-body-secondary mb-4">Tác giả
+                    <strong class="text-body ms-1" th:text="${book.author != null ? book.author : 'Chưa rõ'}">Tác giả</strong>
+                </p>
 
-                <h3 class="fw-semibold mb-2" th:text="${book.title}">Tiêu đề cuốn sách</h3>
-                <p class="text-muted mb-3">Tác giả: <strong class="text-dark" th:text="${book.author != null ? book.author : 'Chưa rõ'}">Tác giả</strong></p>
-
-                <div class="border rounded p-3 mb-3">
-                    <div class="d-flex align-items-center gap-3">
-                        <span class="fs-4 fw-semibold text-danger"
-                              th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
-                        <span class="badge border text-dark fw-normal" th:if="${book.quantity > 0}">
-                            Còn <span th:text="${book.quantity}">50</span> cuốn
-                        </span>
-                        <span class="badge border text-dark fw-normal" th:if="${book.quantity <= 0}">Hết hàng</span>
-                    </div>
+                <div class="detail-price-panel d-flex flex-wrap align-items-center gap-2 gap-lg-3 px-3 py-2 mb-4">
+                    <span class="fs-3 fw-bold text-danger"
+                          th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
+                    <span class="detail-stock" th:if="${book.quantity > 0}">
+                        <i class="bi bi-check2 me-1" aria-hidden="true"></i>
+                        Còn <span th:text="${book.quantity}">50</span> cuốn
+                    </span>
+                    <span class="detail-stock text-body-secondary" th:if="${book.quantity <= 0}">Hết hàng</span>
                 </div>
 
-                <div class="mb-3">
-                    <h6 class="fw-semibold mb-2">Giới thiệu sách</h6>
-                    <p class="text-muted mb-0" th:text="${book.description != null and !book.description.isEmpty() ? book.description : 'Cuốn sách đang cập nhật mô tả nội dung...'}">
+                <section class="mb-4" aria-labelledby="book-description">
+                    <h2 id="book-description" class="h5 xian-serif-title fw-bold mb-2">Giới thiệu sách</h2>
+                    <p class="detail-description text-body-secondary mb-0"
+                       th:text="${book.description != null and !book.description.isEmpty() ? book.description : 'Cuốn sách đang cập nhật mô tả nội dung...'}">
                         Mô tả chi tiết nội dung cuốn sách...
                     </p>
-                </div>
+                </section>
 
-                <!-- Form Thêm vào giỏ -->
-                <form th:if="${book.quantity > 0}" th:action="@{/shop/cart/add}" method="post" class="d-flex gap-3 align-items-end">
+                <form th:if="${book.quantity > 0}" th:action="@{/shop/cart/add}" method="post"
+                      class="d-flex flex-wrap gap-2 align-items-end">
                     <input type="hidden" name="bookId" th:value="${book.id}">
-                    <div style="width: 110px;">
-                        <label class="form-label small text-muted mb-1">Số lượng</label>
-                        <input type="number" name="quantity" value="1" min="1" th:max="${book.quantity}" class="form-control text-center">
+                    <div class="detail-quantity">
+                        <label for="book-quantity" class="form-label small text-body-secondary mb-1">Số lượng</label>
+                        <input id="book-quantity" type="number" name="quantity" value="1" min="1"
+                               th:max="${book.quantity}" class="form-control text-center">
                     </div>
                     <button type="submit" class="btn btn-dark">
-                        <i class="bi bi-cart-plus me-1"></i> Thêm vào giỏ
+                        <i class="bi bi-cart-plus me-1" aria-hidden="true"></i> Thêm vào giỏ
                     </button>
                 </form>
 
                 <div th:if="${book.quantity <= 0}" class="alert alert-warning mb-0">
-                    <i class="bi bi-info-circle me-1"></i> Sản phẩm hiện đang tạm hết hàng.
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i> Sản phẩm hiện đang tạm hết hàng.
                 </div>
             </div>
         </div>
-    </div>
+    </article>
 
-    <!-- Sách cùng thể loại -->
-    <div th:if="${not #lists.isEmpty(relatedBooks)}">
-        <h5 class="fw-semibold mb-3">Sách cùng thể loại</h5>
-        <div class="row g-3">
-            <div th:each="rel : ${relatedBooks}" class="col-6 col-md-3">
-                <div class="card h-100 p-3 text-center">
-                    <img th:src="${rel.imageUrl != null ? rel.imageUrl : 'https://via.placeholder.com/150x200'}"
-                         class="mb-2 border" style="height: 180px; object-fit: cover;" alt="Cover"
-                         onerror="this.src='https://via.placeholder.com/150x200?text=No+Cover'">
-                    <div class="fw-semibold text-truncate" th:text="${rel.title}">Tiêu đề</div>
-                    <div class="text-danger small mb-2" th:text="${#numbers.formatDecimal(rel.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</div>
-                    <a th:href="@{/shop/book/{id}(id=${rel.id})}" class="btn btn-outline-secondary btn-sm mt-auto">Xem sách</a>
-                </div>
+    <section th:if="${not #lists.isEmpty(relatedBooks)}" class="mt-4 mt-lg-5" aria-labelledby="related-books">
+        <h2 id="related-books" class="detail-section-heading h4 xian-serif-title fw-bold mb-3">
+            <i class="bi bi-collection" aria-hidden="true"></i> Sách cùng thể loại
+        </h2>
+        <div class="row row-cols-2 row-cols-md-4 g-3">
+            <div th:each="rel : ${relatedBooks}" class="col">
+                <article class="card h-100 overflow-hidden">
+                    <div class="related-cover-mat">
+                        <div class="detail-cover book-img-wrapper">
+                            <img th:if="${rel.imageUrl != null and !rel.imageUrl.isEmpty() and (#strings.startsWith(rel.imageUrl, 'https://') or #strings.startsWith(rel.imageUrl, 'http://') or #strings.startsWith(rel.imageUrl, '/'))}" th:src="@{${rel.imageUrl}}"
+                                 th:alt="|Bìa sách ${rel.title}|" loading="lazy" referrerpolicy="no-referrer"
+                                 onerror="this.remove()">
+                            <span class="detail-cover-placeholder">
+                                <i class="bi bi-journal-bookmark" aria-hidden="true"></i> Chưa có bìa
+                            </span>
+                        </div>
+                    </div>
+                    <div class="card-body d-flex flex-column align-items-start p-2 p-sm-3">
+                        <h3 class="related-title h6 card-title fw-bold mb-2" th:text="${rel.title}">Tiêu đề</h3>
+                        <p class="text-danger fw-semibold small mb-3"
+                           th:text="${#numbers.formatDecimal(rel.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</p>
+                        <a th:href="@{/shop/book/{id}(id=${rel.id})}" th:aria-label="|Xem sách ${rel.title}|"
+                           class="btn btn-outline-secondary btn-sm mt-auto">
+                            Xem sách <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </article>
             </div>
         </div>
-    </div>
-</div>
+    </section>
+</main>
+
+<footer class="xian-footer py-4 text-center">
+    <p class="xian-serif-title fw-semibold mb-0">Tàng Kinh Các · BookStore</p>
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/realm-effects.js}"></script>
 </body>
 </html>

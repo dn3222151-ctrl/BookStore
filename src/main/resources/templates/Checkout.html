@@ -7,18 +7,13 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script>
-        (function () {
-            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
-        })();
-    </script>
+    <script th:src="@{/js/bookstore-theme.js}"></script>
     <style>
         body { font-size: 14px; }
         .book-img-thumb { width: 45px; height: 60px; object-fit: cover; }
     </style>
 </head>
-<body>
+<body class="bg-body-tertiary">
 
 <!-- Navbar đồng bộ nền Sáng/Tối -->
 <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
@@ -27,12 +22,7 @@
             <i class="bi bi-book-half me-1"></i> BookStore
         </a>
         <div class="d-flex align-items-center gap-2">
-            <button type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    onclick="toggleThemeWithRipple(event)"
-                    title="Đổi nền Sáng/Tối">
-                <i class="bi bi-circle-half"></i>
-            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
             <a th:href="@{/shop/cart}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left"></i> Quay lại giỏ hàng
             </a>
@@ -41,7 +31,8 @@
 </nav>
 
 <div class="container py-4">
-    <h4 class="fw-semibold mb-4">Thông tin giao hàng & thanh toán</h4>
+    <h1 class="h4 xian-serif-title fw-semibold mb-3">Thông tin giao hàng &amp; thanh toán</h1>
+    <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
 
     <div class="row g-4">
         <!-- Form Thông tin người nhận -->
@@ -49,28 +40,32 @@
             <div class="card p-4">
                 <h6 class="fw-semibold border-bottom pb-2 mb-3 xian-serif-title">Địa chỉ nhận hàng</h6>
 
-                <form th:action="@{/shop/checkout}" method="post">
+                <form id="checkoutForm" th:action="@{/shop/checkout}" method="post">
                     <div class="mb-3">
-                        <label class="form-label small text-body-secondary">Họ và tên người nhận *</label>
-                        <input type="text" name="fullName" class="form-control"
-                               th:value="${currentUser != null ? currentUser.fullName : ''}"
-                               placeholder="Nguyễn Văn A" required>
+                        <label for="checkout-fullName" class="form-label small text-body-secondary">Họ và tên người nhận *</label>
+                        <input type="text" name="fullName" id="checkout-fullName" autocomplete="name" class="form-control"
+                               th:value="${checkoutInput != null ? checkoutInput.fullName : (currentUser != null ? currentUser.fullName : '')}"
+                               placeholder="Nguyễn Văn A" required maxlength="100" pattern="\p{L}[\p{L}\p{M}]*(?:[ '\u2019.\-]\p{L}[\p{L}\p{M}]*)*">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['fullName'] != null}" th:text="${fieldErrors['fullName']}"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small text-body-secondary">Số điện thoại liên hệ *</label>
-                        <input type="tel" name="phone" class="form-control" placeholder="0987654321" required>
+                        <label for="checkout-phone" class="form-label small text-body-secondary">Số điện thoại liên hệ *</label>
+                        <input type="tel" name="phone" id="checkout-phone" autocomplete="tel" class="form-control" placeholder="0987654321" required maxlength="12" inputmode="tel" pattern="(?:0|\+84)(?:3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])[0-9]{7}" th:value="${checkoutInput?.phone}">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['phone'] != null}" th:text="${fieldErrors['phone']}"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small text-body-secondary">Địa chỉ giao hàng chi tiết *</label>
-                        <textarea name="address" rows="3" class="form-control"
-                                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố" required></textarea>
+                        <label for="checkout-address" class="form-label small text-body-secondary">Địa chỉ giao hàng chi tiết *</label>
+                        <textarea name="address" id="checkout-address" autocomplete="street-address" rows="3" class="form-control"
+                                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố" required maxlength="255" th:text="${checkoutInput?.address}"></textarea>
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['address'] != null}" th:text="${fieldErrors['address']}"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small text-body-secondary">Ghi chú giao hàng (nếu có)</label>
-                        <input type="text" name="notes" class="form-control" placeholder="Ví dụ: Giao vào giờ hành chính...">
+                        <label for="checkout-notes" class="form-label small text-body-secondary">Ghi chú giao hàng (nếu có)</label>
+                        <input type="text" name="notes" id="checkout-notes" autocomplete="off" class="form-control" placeholder="Ví dụ: Giao vào giờ hành chính..." maxlength="255" th:value="${checkoutInput?.notes}">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['notes'] != null}" th:text="${fieldErrors['notes']}"></div>
                     </div>
 
                     <div class="border rounded p-3 mb-3">
@@ -82,10 +77,6 @@
                             <div class="small text-body-secondary mt-1">Thanh toán bằng tiền mặt trực tiếp cho nhân viên giao hàng khi nhận sách.</div>
                         </div>
                     </div>
-
-                    <button type="submit" class="btn btn-dark w-100">
-                        <i class="bi bi-check2-circle me-1"></i> Xác nhận đặt hàng
-                    </button>
                 </form>
             </div>
         </div>
@@ -103,13 +94,15 @@
                 </h6>
 
                 <div class="mb-3" style="max-height: 320px; overflow-y: auto;">
-                    <div th:each="item : ${cartItems}" class="d-flex align-items-center justify-content-between py-2 border-bottom">
+                    <div th:each="item : ${cartItems}" class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 border-bottom">
                         <div class="d-flex align-items-center gap-2">
-                            <img th:src="${item.book.imageUrl != null ? item.book.imageUrl : 'https://via.placeholder.com/45x60'}"
-                                 class="book-img-thumb border" alt="Cover"
-                                 onerror="this.src='https://via.placeholder.com/45x60?text=No+Cover'">
+                            <span class="xian-thumb border rounded" aria-hidden="true">
+                                <img th:if="${item.book != null and item.book.imageUrl != null and !item.book.imageUrl.isEmpty() and (#strings.startsWith(item.book.imageUrl, 'https://') or #strings.startsWith(item.book.imageUrl, 'http://') or #strings.startsWith(item.book.imageUrl, '/'))}"
+                                     th:src="@{${item.book.imageUrl}}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                                <i class="bi bi-journal-bookmark"></i>
+                            </span>
                             <div>
-                                <div class="small fw-semibold text-truncate" style="max-width: 180px;" th:text="${item.book.title}">Tên sách</div>
+                                <div class="small fw-semibold xian-wrap" th:text="${item.book.title}">Tên sách</div>
                                 <div class="small text-body-secondary">
                                     SL: <span th:text="${item.quantity}">1</span> ×
                                     <span th:text="${#numbers.formatDecimal(item.book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
@@ -147,12 +140,15 @@
                               th:text="${#numbers.formatDecimal(finalAmount != null ? finalAmount : totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</span>
                     </div>
                 </div>
+
+                <button type="submit" form="checkoutForm" class="btn btn-dark w-100 mt-3">
+                    <i class="bi bi-check2-circle me-1"></i> Xác nhận đặt hàng
+                </button>
             </div>
         </div>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script th:src="@{/js/realm-effects.js}"></script>
 </body>
 </html>

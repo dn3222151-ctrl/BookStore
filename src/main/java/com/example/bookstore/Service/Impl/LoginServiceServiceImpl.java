@@ -95,7 +95,7 @@ public class LoginServiceServiceImpl implements LoginService {
         }
 
         if (registerRequest.getEmail() != null && !registerRequest.getEmail().trim().isEmpty()) {
-            if (userRepository.existsByEmail(registerRequest.getEmail().trim())) {
+            if (userRepository.existsByEmailIgnoreCase(registerRequest.getEmail().trim())) {
                 return new LoginReponse(false, "Email đã được sử dụng bởi tài khoản khác!", null);
             }
         }

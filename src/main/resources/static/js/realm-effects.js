@@ -101,12 +101,17 @@ function playBreakthroughAudio() {
 // =========================================================================
 function playXuyenKhongIntro(forceReplay, userId) {
     const seenKey = 'bookstore_xuyenkhong_seen_' + (userId || 'guest');
-    if (!forceReplay && sessionStorage.getItem(seenKey)) return;
     if (document.getElementById('xuyenKhongOverlay')) return;
-    sessionStorage.setItem(seenKey, '1');
+    try {
+        if (!forceReplay && sessionStorage.getItem(seenKey)) return;
+        sessionStorage.setItem(seenKey, '1');
+    } catch {
+        // Lớp mở đầu vẫn có thể hiển thị khi trình duyệt chặn lưu theo phiên.
+    }
 
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     overlay.id = 'xuyenKhongOverlay';
+    overlay.setAttribute('aria-label', 'Giới thiệu Tàng Kinh Các');
     overlay.className = 'xuyenkhong-overlay';
     overlay.innerHTML = `
         <div class="xk-door xk-door-left"></div>
@@ -127,9 +132,15 @@ function playXuyenKhongIntro(forceReplay, userId) {
         </div>
     `;
     document.body.appendChild(overlay);
+    overlay.showModal();
 
     const canvas = document.getElementById('xkCanvas');
     const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        overlay.close();
+        overlay.remove();
+        return;
+    }
     const statusEl = document.getElementById('xkStatus');
     const barFill = document.getElementById('xkBarFill');
     const percentEl = document.getElementById('xkPercent');
@@ -167,9 +178,14 @@ function playXuyenKhongIntro(forceReplay, userId) {
         overlay.classList.add('xk-exit');
         setTimeout(() => {
             if (rafId) cancelAnimationFrame(rafId);
+            overlay.close();
             overlay.remove();
         }, 980);
     };
+    overlay.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finishIntro();
+    });
     document.getElementById('xkSkipBtn').addEventListener('click', finishIntro);
 
     const duration = 2700;
@@ -1466,6 +1482,11 @@ function playDragonBreakthrough(level, onPeakCallback) {
     document.body.appendChild(canvas);
 
     const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        canvas.remove();
+        onPeakCallback?.();
+        return;
+    }
     const w = (canvas.width = window.innerWidth);
     const h = (canvas.height = window.innerHeight);
     const cx = w * 0.5;
@@ -2144,23 +2165,29 @@ function showBreakthroughModal(realmName, realmTitle, perks, customSubtitle, lev
     if (document.getElementById('btOverlay')) return;
     const renderModal = () => {
         if (document.getElementById('btOverlay')) return;
-        const overlay = document.createElement('div');
+        const overlay = document.createElement('dialog');
         overlay.id = 'btOverlay';
+        overlay.setAttribute('aria-labelledby', 'breakthrough-heading');
         overlay.className = 'breakthrough-overlay';
         overlay.innerHTML = `
             <div class="breakthrough-ring"></div>
             <div class="breakthrough-card">
-                <div class="breakthrough-heading">
-                    <i class="bi bi-stars me-1"></i> ${customSubtitle || 'Đột Phá Cảnh Giới Thành Công'} <i class="bi bi-stars ms-1"></i>
-                </div>
-                <div class="breakthrough-realm my-2">${realmName}</div>
-                <div class="mb-3"><span class="realm-title-tag">Danh hiệu: 「${realmTitle}」</span></div>
-                <p class="small text-light opacity-75 mb-4">${perks || ''}</p>
-                <button type="button" class="btn btn-warning btn-sm fw-semibold px-4" onclick="document.getElementById('btOverlay').remove()">Lĩnh Ngộ</button>
+                <div id="breakthrough-heading" class="breakthrough-heading"></div>
+                <div class="breakthrough-realm my-2"></div>
+                <div class="mb-3"><span class="realm-title-tag"></span></div>
+                <p class="small text-light opacity-75 mb-4"></p>
+                <button type="button" class="btn btn-warning btn-sm fw-semibold px-4">Lĩnh Ngộ</button>
             </div>
         `;
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        overlay.querySelector('.breakthrough-heading').textContent = customSubtitle || 'Đột Phá Cảnh Giới Thành Công';
+        overlay.querySelector('.breakthrough-realm').textContent = realmName;
+        overlay.querySelector('.realm-title-tag').textContent = 'Danh hiệu: 「' + realmTitle + '」';
+        overlay.querySelector('p').textContent = perks || '';
+        overlay.querySelector('button').addEventListener('click', () => overlay.close());
+        overlay.addEventListener('click', event => { if (event.target === overlay) overlay.close(); });
+        overlay.addEventListener('close', () => overlay.remove(), { once: true });
         document.body.appendChild(overlay);
+        overlay.showModal();
     };
     playDragonBreakthrough(resolveRealmLevel(level !== undefined ? level : realmName), renderModal);
 }
@@ -2169,38 +2196,51 @@ function showBreakthroughModal(realmName, realmTitle, perks, customSubtitle, lev
 // 9. TỰ ĐỘNG KÍCH HOẠT KHI TẢI TRANG
 // =========================================================================
 document.addEventListener('DOMContentLoaded', function () {
+    const adminTrigger = document.getElementById('admin-levelup-trigger');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (adminTrigger) {
+        const { viewerId, viewerLevel, name, title, perks, targetUser, level } = adminTrigger.dataset;
+        if (viewerId && viewerLevel != null && viewerLevel !== '') {
+            try {
+                localStorage.setItem('bookstore_realm_level_' + viewerId, viewerLevel);
+            } catch {
+                // Thông báo cập nhật vẫn hiển thị khi trình duyệt chặn lưu.
+            }
+        }
+        if (!reducedMotion && typeof HTMLDialogElement !== 'undefined') {
+            showBreakthroughModal(name, title, perks, 'Đã cập nhật cảnh giới cho ' + targetUser, level);
+        }
+        return;
+    }
+
     const tracker = document.getElementById('realm-tracker');
     const currentUserId = tracker ? (tracker.dataset.userId || 'guest') : 'guest';
     const currentLevel = tracker ? parseInt(tracker.dataset.level, 10) : 0;
-    const path = window.location.pathname.toLowerCase();
+    if (reducedMotion) return;
+    const catalog = document.body.hasAttribute('data-book-catalog');
 
-    if (path === '/shop' || path === '/') {
+    if (typeof HTMLDialogElement !== 'undefined' && document.body.hasAttribute('data-realm-intro')) {
         playXuyenKhongIntro(false, currentUserId);
     }
 
-    if (tracker && !isNaN(currentLevel)) {
-        initCursorDragon(currentLevel);
-        if (tracker.dataset.userId) {
-            const key = 'bookstore_realm_level_' + tracker.dataset.userId;
-            const saved = localStorage.getItem(key);
-            if (saved !== null && currentLevel !== parseInt(saved, 10)) {
-                const subtitle = currentLevel > parseInt(saved, 10) ? 'Đột Phá Cảnh Giới Thành Công' : 'Cảnh Giới Đã Được Điều Chỉnh';
-                showBreakthroughModal(tracker.dataset.name, tracker.dataset.title, tracker.dataset.perks, subtitle, currentLevel);
+    if (tracker && Number.isFinite(currentLevel)) {
+        try {
+            initCursorDragon(currentLevel);
+            if (tracker.dataset.userId) {
+                const key = 'bookstore_realm_level_' + tracker.dataset.userId;
+                const saved = localStorage.getItem(key);
+                if (saved !== null && currentLevel !== parseInt(saved, 10) && typeof HTMLDialogElement !== 'undefined') {
+                    const subtitle = currentLevel > parseInt(saved, 10) ? 'Đột Phá Cảnh Giới Thành Công' : 'Cảnh Giới Đã Được Điều Chỉnh';
+                    const show = () => showBreakthroughModal(tracker.dataset.name, tracker.dataset.title, tracker.dataset.perks, subtitle, currentLevel);
+                    const intro = document.getElementById('xuyenKhongOverlay');
+                    if (intro) intro.addEventListener('close', show, { once: true });
+                    else show();
+                }
+                localStorage.setItem(key, String(currentLevel));
             }
-            localStorage.setItem(key, String(currentLevel));
+        } catch {
+            // Hiệu ứng theo tài khoản cần quyền dùng bộ nhớ cục bộ.
         }
-    }
-
-    const adminTrigger = document.getElementById('admin-levelup-trigger');
-    if (adminTrigger && adminTrigger.dataset.name) {
-        const targetLv = resolveRealmLevel(adminTrigger.dataset.level || adminTrigger.dataset.name);
-        showBreakthroughModal(
-            adminTrigger.dataset.name,
-            adminTrigger.dataset.title,
-            adminTrigger.dataset.perks,
-            'Đã Cập Nhật Cảnh Giới Cho ' + adminTrigger.dataset.targetUser,
-            targetLv
-        );
     }
 
     // Cụm nút góc phải: Bật/Tắt Linh Thú + Ngự Kiếm Về Đỉnh
@@ -2239,7 +2279,13 @@ document.addEventListener('DOMContentLoaded', function () {
     dock.appendChild(topBtn);
     document.body.appendChild(dock);
 
-    updateDragonToggleLabel();
+    if (document.getElementById('dragonDockToggleBtn')) {
+        try {
+            updateDragonToggleLabel();
+        } catch {
+            document.getElementById('dragonDockToggleBtn').remove();
+        }
+    }
 
     const checkScrollBtn = () => {
         const scrollY = window.scrollY || document.documentElement.scrollTop;
@@ -2248,7 +2294,7 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('scroll', checkScrollBtn, { passive: true });
     checkScrollBtn();
 
-    if (path.startsWith('/shop') || path.startsWith('/forum') || path === '/') {
+    if (catalog) {
         const cards = document.querySelectorAll('.card');
         if ('IntersectionObserver' in window && cards.length > 0) {
             const observer = new IntersectionObserver((entries, obs) => {
@@ -2264,16 +2310,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    if (path.includes('account') || path.includes('profile')) {
-        document.querySelectorAll('.progress-bar').forEach((bar) => {
-            bar.classList.add('realm-progress-flow');
-            if (bar.parentElement && bar.parentElement.classList.contains('progress')) {
-                bar.parentElement.classList.add('realm-progress-wrap');
-            }
-        });
-    }
-
-    if (path.startsWith('/shop') || path === '/') {
+    if (catalog && window.matchMedia('(pointer: fine)').matches) {
         document.querySelectorAll('.card').forEach((card) => {
             if (!card.querySelector('.book-img-wrapper')) return;
             card.addEventListener('mousemove', function (e) {
@@ -2295,7 +2332,8 @@ document.addEventListener('DOMContentLoaded', function () {
 // 10. CLICK CHUỘT: GỢN SÓNG LINH KHÍ + KỸ NĂNG LINH THÚ
 // =========================================================================
 document.addEventListener('click', function (e) {
-    if (e.target.closest('.xuyenkhong-overlay') || e.target.closest('.xian-floating-dock')) return;
+    if (!document.body.hasAttribute('data-book-catalog') || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        || e.target.closest('dialog, .xian-floating-dock')) return;
 
     const ring = document.createElement('span');
     ring.className = 'spirit-click-ring';
@@ -2328,15 +2366,24 @@ document.addEventListener('click', function (e) {
 document.addEventListener('submit', function (e) {
     const form = e.target;
     if (!form || !form.matches || !form.matches('form[action*="/cart/add"]')) return;
-    if (form.dataset.flying === '1') return;
+    if (form.dataset.flying === 'ready') {
+        form.dataset.flying = 'submitted';
+        return;
+    }
+    if (form.dataset.flying) {
+        e.preventDefault();
+        return;
+    }
+    if (e.defaultPrevented || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const cartBtn = document.querySelector('a[href*="/shop/cart"], a[href*="/cart"]');
     if (!cartBtn) return;
 
     const card = form.closest('.card') || form.closest('.row') || document;
     const img = card.querySelector('.book-img-wrapper img') || card.querySelector('img');
-    if (!img) return;
+    if (!img || !img.complete || !img.naturalWidth) return;
 
+    const submitter = e.submitter;
     e.preventDefault();
     form.dataset.flying = '1';
 
@@ -2373,23 +2420,21 @@ document.addEventListener('submit', function (e) {
         cartBtn.classList.remove('cart-btn-bounce');
         void cartBtn.offsetWidth;
         cartBtn.classList.add('cart-btn-bounce');
-        setTimeout(() => HTMLFormElement.prototype.submit.call(form), 160);
+        form.dataset.flying = 'ready';
+        form.requestSubmit(submitter || undefined);
+        if (form.dataset.flying === 'ready') delete form.dataset.flying;
     }, 620);
+});
+
+window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    document.querySelectorAll('form[data-flying]').forEach(form => delete form.dataset.flying);
 });
 
 // =========================================================================
 // 12. CHUYỂN NỀN SÁNG/TỐI NHẬT NGUYỆT LUÂN CHUYỂN
 // =========================================================================
-function toggleThemeWithRipple(e) {
-    const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
-    const next = current === 'dark' ? 'light' : 'dark';
-
-    const applyTheme = () => {
-        document.documentElement.setAttribute('data-bs-theme', next);
-        localStorage.setItem('bookstore-theme', next);
-        if (typeof updateThemeLabel === 'function') updateThemeLabel();
-    };
-
+function toggleThemeWithRipple(e, applyTheme) {
     if (!document.startViewTransition) { applyTheme(); return; }
 
     const x = e && e.clientX ? e.clientX : window.innerWidth - 60;
@@ -2402,5 +2447,5 @@ function toggleThemeWithRipple(e) {
             { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
             { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
         );
-    });
+    }).catch(() => {});
 }

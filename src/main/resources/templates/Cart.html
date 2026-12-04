@@ -7,19 +7,9 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script>
-        (function () {
-            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
-        })();
-    </script>
-    <style>
-        body { font-size: 14px; }
-        .table > :not(caption) > * > * { vertical-align: middle; }
-        .book-img-thumb { width: 55px; height: 75px; object-fit: cover; }
-    </style>
+    <script th:src="@{/js/bookstore-theme.js}"></script>
 </head>
-<body>
+<body class="bg-body-tertiary">
 
 <!-- Navbar đồng bộ nền Sáng/Tối -->
 <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
@@ -28,12 +18,8 @@
             <i class="bi bi-book-half me-1"></i> BookStore
         </a>
         <div class="d-flex align-items-center gap-2">
-            <button type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    onclick="toggleThemeWithRipple(event)"
-                    title="Đổi nền Sáng/Tối">
-                <i class="bi bi-circle-half"></i>
-            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
+            <span class="badge text-bg-secondary"><i class="bi bi-cart" aria-hidden="true"></i> <span data-cart-count th:text="${cartCount}">0</span></span>
             <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left"></i> Tiếp tục mua sách
             </a>
@@ -42,7 +28,9 @@
 </nav>
 
 <div class="container py-4">
-    <h4 class="fw-semibold mb-4">Giỏ hàng của bạn</h4>
+    <h1 class="h4 xian-serif-title fw-semibold mb-3">Giỏ hàng của bạn</h1>
+    <div th:if="${successMessage != null}" class="alert alert-success" role="alert" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
 
     <!-- Giỏ hàng rỗng -->
     <div th:if="${cartItems.empty}" class="card xian-banner p-5 text-center">
@@ -62,63 +50,50 @@
     </div>
 
     <!-- Giỏ hàng có sản phẩm -->
-    <div th:if="${not cartItems.empty}" class="row g-4">
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light">
-                        <tr>
-                            <th>Sách</th>
-                            <th>Đơn giá</th>
-                            <th style="width: 140px;">Số lượng</th>
-                            <th>Thành tiền</th>
-                            <th style="width: 50px;"></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="item : ${cartItems}">
-                            <td>
-                                <div class="d-flex align-items-center gap-3">
-                                    <img th:src="${item.book.imageUrl != null ? item.book.imageUrl : 'https://via.placeholder.com/55x75'}"
-                                         class="book-img-thumb border" alt="Cover"
-                                         onerror="this.src='https://via.placeholder.com/55x75?text=No+Cover'">
-                                    <div>
-                                        <a th:href="@{/shop/book/{id}(id=${item.book.id})}"
-                                           class="fw-semibold text-body text-decoration-none"
-                                           th:text="${item.book.title}">Tên sách</a>
-                                        <div class="small text-body-secondary" th:text="${item.book.author}">Tác giả</div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="fw-semibold">
-                                <span th:text="${#numbers.formatDecimal(item.book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
-                            </td>
-                            <td>
-                                <form th:action="@{/shop/cart/update}" method="post" class="d-flex gap-1 align-items-center">
-                                    <input type="hidden" name="bookId" th:value="${item.book.id}">
-                                    <input type="number" name="quantity" th:value="${item.quantity}" min="1" th:max="${item.book.quantity}"
-                                           class="form-control form-control-sm text-center" style="width: 60px;">
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="Cập nhật">
-                                        <i class="bi bi-arrow-repeat"></i>
-                                    </button>
-                                </form>
-                            </td>
-                            <td class="fw-semibold">
-                                <span th:text="${#numbers.formatDecimal(item.subtotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
-                            </td>
-                            <td>
-                                <a th:href="@{/shop/cart/remove/{id}(id=${item.book.id})}"
-                                   class="btn btn-link text-danger p-0" title="Xóa">
-                                    <i class="bi bi-trash"></i>
-                                </a>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
+    <div th:if="${not cartItems.empty}" class="row g-4" id="cart-editor"
+         th:data-endpoint="@{/shop/cart/quantity}" th:data-checkout-allowed="${cartCheckoutAllowed}">
+        <section class="col-lg-8" aria-label="Sách trong giỏ">
+            <article th:each="item : ${cartItems}" class="card mb-3" th:data-book-id="${item.bookId}"
+                     th:data-stock="${item.stock}" th:data-confirmed="${item.quantity}">
+                <div class="card-body d-grid gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="xian-thumb border rounded" aria-hidden="true">
+                            <img th:if="${item.book != null and item.book.imageUrl != null and !item.book.imageUrl.isEmpty() and (#strings.startsWith(item.book.imageUrl, 'https://') or #strings.startsWith(item.book.imageUrl, 'http://') or #strings.startsWith(item.book.imageUrl, '/'))}"
+                                 th:src="@{${item.book.imageUrl}}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                            <i class="bi bi-journal-bookmark"></i>
+                        </span>
+                        <div class="xian-wrap flex-grow-1">
+                            <a th:if="${item.book != null}" th:href="@{/shop/book/{id}(id=${item.bookId})}" class="fw-semibold text-body" th:text="${item.book.title}">Tên sách</a>
+                            <span th:if="${item.book == null}" class="fw-semibold">Sách không còn tồn tại</span>
+                            <div th:if="${item.book != null}" class="small text-body-secondary" th:text="${item.book.author}">Tác giả</div>
+                            <div th:if="${item.book != null}" class="small text-body-secondary">Đơn giá <span data-unit-price th:text="${#numbers.formatDecimal(item.book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span></div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 border-top pt-3">
+                        <form th:if="${item.book != null}" th:action="@{/shop/cart/update}" method="post" data-quantity-form>
+                            <input type="hidden" name="bookId" th:value="${item.bookId}">
+                            <label th:for="|cart-quantity-${item.bookId}|" class="small text-body-secondary">Số lượng</label>
+                            <div class="input-group input-group-sm" style="width: 9rem;">
+                                <button type="button" class="btn btn-outline-secondary" data-cart-step="-1" aria-label="Giảm số lượng" th:disabled="${item.stock == 0 or item.quantity <= 1}">−</button>
+                                <input type="text" inputmode="numeric" pattern="[0-9]+" maxlength="10" required
+                                       th:id="|cart-quantity-${item.bookId}|" name="quantity" th:value="${item.quantity}"
+                                       class="form-control text-center" th:disabled="${item.stock == 0}">
+                                <button type="button" class="btn btn-outline-secondary" data-cart-step="1" aria-label="Tăng số lượng" th:disabled="${item.quantity >= item.stock}">+</button>
+                            </div>
+                            <p class="form-text mb-0 text-danger" role="status" data-line-error
+                               th:text="${item.quantity > item.stock ? (item.stock == 0 ? 'Sách đã hết hàng.' : 'Chỉ còn ' + item.stock + ' cuốn trong kho.') : ''}"></p>
+                            <noscript><button type="submit" class="btn btn-outline-secondary btn-sm mt-2">Cập nhật</button></noscript>
+                        </form>
+                        <div class="ms-auto text-end">
+                            <div class="small text-body-secondary">Thành tiền</div>
+                            <strong data-line-total th:text="${#numbers.formatDecimal(item.subtotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</strong>
+                        </div>
+                        <a th:href="@{/shop/cart/remove/{id}(id=${item.bookId})}" class="btn btn-outline-danger btn-sm"
+                           aria-label="Xóa sách khỏi giỏ">Xóa</a>
+                    </div>
                 </div>
-            </div>
-        </div>
+            </article>
+        </section>
 
         <!-- Tóm tắt thanh toán (Khung Hoành Phi 4 góc vàng) -->
         <div class="col-lg-4">
@@ -132,7 +107,7 @@
 
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-body-secondary">Tạm tính</span>
-                    <strong th:text="${#numbers.formatDecimal(totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</strong>
+                    <strong data-cart-total th:text="${#numbers.formatDecimal(totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-body-secondary">Phí vận chuyển</span>
@@ -142,15 +117,18 @@
                 <div class="border-top pt-3 mb-3">
                     <div class="d-flex justify-content-between align-items-baseline">
                         <span class="fw-semibold">Tổng cộng</span>
-                        <span class="fs-5 fw-semibold text-danger"
+                        <span data-cart-total class="fs-5 fw-semibold text-danger"
                               th:text="${#numbers.formatDecimal(totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</span>
                     </div>
                 </div>
 
-                <a th:href="@{/shop/checkout}" class="btn btn-dark w-100">
-                    Tiến hành đặt hàng <i class="bi bi-arrow-right ms-1"></i>
-                </a>
-
+                <form th:action="@{/shop/checkout}" method="get" id="cart-checkout">
+                    <button type="submit" class="btn btn-dark w-100" th:disabled="${!cartCheckoutAllowed}" data-cart-checkout>
+                        Tiến hành đặt hàng <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                    </button>
+                </form>
+                <p class="small text-body-secondary mt-2 mb-0" role="status" data-cart-status
+                   th:text="${cartCheckoutAllowed ? '' : 'Hãy xóa sách không còn hàng hoặc sửa số lượng trước khi đặt hàng.'}"></p>
                 <div class="mt-3 text-center">
                     <small class="text-body-secondary"><i class="bi bi-shield-check me-1"></i> Giao hàng nhanh chóng & an toàn</small>
                 </div>
@@ -160,6 +138,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script th:src="@{/js/realm-effects.js}"></script>
+<script defer th:src="@{/js/cart-quantity.js}"></script>
 </body>
 </html>

@@ -34,6 +34,8 @@ public class ForumController {
     @Autowired
     private OrdersService ordersService;
 
+    private static final int CONTENT_LIMIT = 10000;
+
     @GetMapping
     @Transactional(readOnly = true)
     public String viewForum(Model model, HttpSession session) {
@@ -65,8 +67,13 @@ public class ForumController {
             return "redirect:/login?required=true";
         }
 
-        if (title.trim().isEmpty() || content.trim().isEmpty()) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Tiêu đề và nội dung không được để trống!");
+        Map<String, String> errors = new HashMap<>();
+        if (title.isBlank() || title.length() > 255) errors.put("title", "Nhập tiêu đề dài từ 1 đến 255 ký tự.");
+        if (content.isBlank() || content.length() > CONTENT_LIMIT) errors.put("content", "Nhập nội dung dài từ 1 đến 10.000 ký tự.");
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("postErrors", errors);
+            redirectAttributes.addFlashAttribute("postTitle", title.length() <= 255 ? title : "");
+            redirectAttributes.addFlashAttribute("postContent", content.length() <= CONTENT_LIMIT ? content : "");
             return "redirect:/forum";
         }
 
@@ -92,14 +99,22 @@ public class ForumController {
         }
 
         Optional<ForumPost> postOpt = forumPostRepository.findById(postId);
-        if (postOpt.isPresent() && !content.trim().isEmpty()) {
-            ForumComment comment = new ForumComment();
-            comment.setPost(postOpt.get());
-            comment.setUser(currentUser);
-            comment.setContent(content.trim());
-            comment.setCreatedAt(LocalDateTime.now());
-            forumCommentRepository.save(comment);
+        if (postOpt.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Bài viết không còn tồn tại.");
+            return "redirect:/forum";
         }
+        if (content.isBlank() || content.length() > CONTENT_LIMIT) {
+            redirectAttributes.addFlashAttribute("commentPostId", postId);
+            redirectAttributes.addFlashAttribute("commentError", "Nhập bình luận dài từ 1 đến 10.000 ký tự.");
+            redirectAttributes.addFlashAttribute("commentContent", content.length() <= CONTENT_LIMIT ? content : "");
+            return "redirect:/forum";
+        }
+        ForumComment comment = new ForumComment();
+        comment.setPost(postOpt.get());
+        comment.setUser(currentUser);
+        comment.setContent(content.trim());
+        comment.setCreatedAt(LocalDateTime.now());
+        forumCommentRepository.save(comment);
         return "redirect:/forum";
     }
 

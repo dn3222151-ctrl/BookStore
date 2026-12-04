@@ -1,135 +1,193 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chi Tiết Đơn Hàng - BookStore Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
+    <script th:src="@{/js/bookstore-theme.js}"></script>
     <style>
-        /* Chỉ 2 dòng CSS tùy chỉnh */
-        body { font-size: 14px; background-color: #f8f9fa; }
-        .book-img-thumb { width: 45px; height: 60px; object-fit: cover; }
+        .order-detail-shell { max-width: 1280px; }
+        .order-detail-nav .navbar-brand { color: var(--xian-accent) !important; }
+
+        .order-panel {
+            background: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+            border-radius: var(--bs-border-radius);
+        }
+
+        .order-section-heading {
+            border-bottom: 1px solid rgba(181, 137, 50, .4);
+        }
+
+        .order-info dd,
+        .order-book-name { overflow-wrap: anywhere; }
+
+        .order-book-cover {
+            display: grid;
+            place-items: center;
+            width: 2.75rem;
+            aspect-ratio: 3 / 4;
+            flex: none;
+            overflow: hidden;
+            background: var(--bs-tertiary-bg);
+            color: var(--bs-secondary-color);
+        }
+
+        .order-book-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .order-book-cover img + .bi { display: none; }
+        .order-items { min-width: 28rem; }
+        .order-items thead th { color: var(--bs-body-color) !important; }
+        .order-items th:first-child,
+        .order-items td:first-child { padding-inline-start: 1rem; }
+        .order-items th:last-child,
+        .order-items td:last-child { padding-inline-end: 1rem; }
     </style>
 </head>
-<body>
+<body class="bg-body-tertiary">
 
-<!-- Navbar: nền trắng, viền dưới mảnh -->
-<nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
-    <div class="container-fluid px-4">
-        <a class="navbar-brand fw-semibold text-dark" th:href="@{/admin/orders}">
-            <i class="bi bi-book-half me-1"></i> BookStore Admin
+<nav class="navbar bg-body sticky-top order-detail-nav" aria-label="Điều hướng quản trị">
+    <div class="container order-detail-shell gap-2">
+        <a class="navbar-brand fw-semibold me-0" th:href="@{/admin/orders}">
+            <i class="bi bi-book-half me-1" aria-hidden="true"></i> BookStore Admin
         </a>
-        <a th:href="@{/admin/orders}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left"></i> Quay lại
-        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
     </div>
 </nav>
 
-<div class="container py-4">
+<main class="container order-detail-shell py-4">
+    <a th:href="@{/admin/orders}" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Danh sách đơn hàng
+    </a>
 
-    <!-- Flash Messages -->
     <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i> <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
     <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i> <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
 
-    <div class="row g-4">
-        <!-- Thông tin đơn hàng & Cập nhật trạng thái -->
+    <header class="xian-banner rounded p-3 p-sm-4 mb-4">
+        <span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-br" aria-hidden="true"></span>
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 xian-banner-corners">
+            <div>
+                <h1 class="h3 xian-serif-title fw-bold mb-1">Đơn hàng #<span th:text="${order.id}">1</span></h1>
+                <p class="small text-body-secondary mb-0">
+                    Đặt lúc <span th:text="${#temporals.format(order.orderDate, 'dd/MM/yyyy HH:mm')}">25/11/2026 15:00</span>
+                </p>
+            </div>
+            <div th:switch="${order.status}">
+                <span th:case="'PENDING'" class="badge bg-warning-subtle text-warning-emphasis">Chờ xác nhận</span>
+                <span th:case="'CONFIRMED'" class="badge bg-primary-subtle text-primary-emphasis">Đã xác nhận</span>
+                <span th:case="'SHIPPING'" class="badge bg-info-subtle text-info-emphasis">Đang giao hàng</span>
+                <span th:case="'COMPLETED'" class="badge bg-success-subtle text-success-emphasis">Đã hoàn thành</span>
+                <span th:case="'CANCELLED'" class="badge bg-danger-subtle text-danger-emphasis">Đã hủy</span>
+                <span th:case="*" class="badge bg-secondary-subtle text-secondary-emphasis"
+                      th:text="${order.status != null ? order.status : 'Chưa rõ trạng thái'}">Chưa rõ trạng thái</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="row g-4 align-items-start">
         <div class="col-lg-4">
-            <div class="card p-4">
-                <h6 class="fw-semibold border-bottom pb-2 mb-3">
-                    Đơn hàng #<span th:text="${order.id}">1</span>
-                </h6>
-                <p class="mb-2 small"><span class="text-muted">Ngày đặt:</span> <span th:text="${#temporals.format(order.orderDate, 'dd/MM/yyyy HH:mm')}">25/11/2026 15:00</span></p>
-                <p class="mb-2 small"><span class="text-muted">Khách hàng:</span> <span th:text="${order.user != null ? order.user.fullName : 'Khách vãng lai'}">Nguyễn Văn A</span></p>
-                <p class="mb-2 small"><span class="text-muted">Username:</span> <span th:text="${order.user != null ? order.user.username : 'N/A'}">khachhang</span></p>
-                <p class="mb-2 small"><span class="text-muted">Email:</span> <span th:text="${order.user != null ? order.user.email : 'N/A'}">khach@gmail.com</span></p>
-                <p class="mb-3 small"><span class="text-muted">Địa chỉ giao:</span> <span th:text="${order.shippingAddress}">Địa chỉ</span></p>
-
-                <div class="border rounded p-2 mb-3">
-                    <div class="d-flex justify-content-between align-items-center small">
-                        <span class="text-muted">Trạng thái hiện tại</span>
-                        <span th:if="${order.status == 'PENDING'}" class="badge border text-dark fw-normal">Chờ xác nhận</span>
-                        <span th:if="${order.status == 'CONFIRMED'}" class="badge border text-dark fw-normal">Đã xác nhận</span>
-                        <span th:if="${order.status == 'SHIPPING'}" class="badge border text-dark fw-normal">Đang giao hàng</span>
-                        <span th:if="${order.status == 'COMPLETED'}" class="badge border text-dark fw-normal">Đã hoàn thành</span>
-                        <span th:if="${order.status == 'CANCELLED'}" class="badge border text-dark fw-normal">Đã hủy</span>
-                    </div>
-                </div>
-
+            <section class="order-panel p-3 p-sm-4 mb-3" aria-labelledby="shipping-heading">
+                <h2 id="shipping-heading" class="h5 xian-serif-title order-section-heading pb-2 mb-3">Thông tin giao hàng</h2>
+                <dl class="order-info small mb-0">
+                    <dt class="text-body-secondary">Khách hàng</dt>
+                    <dd th:text="${order.user != null ? order.user.fullName : 'Khách vãng lai'}">Nguyễn Văn A</dd>
+                    <dt class="text-body-secondary">Tên đăng nhập</dt>
+                    <dd th:text="${order.user != null ? order.user.username : 'N/A'}">khachhang</dd>
+                    <dt class="text-body-secondary">Email</dt>
+                    <dd th:text="${order.user != null ? order.user.email : 'N/A'}">khach@gmail.com</dd>
+                    <dt class="text-body-secondary">Địa chỉ giao</dt>
+                    <dd class="mb-0" th:text="${order.shippingAddress}">Địa chỉ</dd>
+                </dl>
+            </section>
+            <section class="order-panel p-3 p-sm-4" aria-labelledby="status-heading">
+                <h2 id="status-heading" class="h5 xian-serif-title order-section-heading pb-2 mb-3">Cập nhật đơn hàng</h2>
                 <form th:action="@{/admin/orders/{id}/status(id=${order.id})}" method="post">
-                    <label class="form-label small text-muted">Thay đổi trạng thái</label>
-                    <div class="input-group input-group-sm">
-                        <select name="status" class="form-select">
+                    <label class="form-label small text-body-secondary" for="orderStatus">Thay đổi trạng thái</label>
+                    <div class="input-group">
+                        <select th:disabled="${order.status == 'COMPLETED' or order.status == 'CANCELLED'}" id="orderStatus" name="status" class="form-select" aria-describedby="orderStatusNote">
                             <option value="PENDING" th:selected="${order.status == 'PENDING'}">Chờ xác nhận</option>
                             <option value="CONFIRMED" th:selected="${order.status == 'CONFIRMED'}">Đã xác nhận</option>
                             <option value="SHIPPING" th:selected="${order.status == 'SHIPPING'}">Đang giao hàng</option>
                             <option value="COMPLETED" th:selected="${order.status == 'COMPLETED'}">Đã hoàn thành</option>
                             <option value="CANCELLED" th:selected="${order.status == 'CANCELLED'}">Hủy đơn hàng</option>
                         </select>
-                        <button type="submit" class="btn btn-dark">
-                            <i class="bi bi-arrow-repeat"></i> Lưu
+                        <button th:disabled="${order.status == 'COMPLETED' or order.status == 'CANCELLED'}" type="submit" class="btn btn-dark">
+                            <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Lưu
                         </button>
                     </div>
+                    <div class="invalid-feedback d-block" th:if="${statusError != null}" th:text="${statusError}"></div>
+                    <p id="orderStatusNote" class="form-text mb-0">
+                        Khi chọn “Hủy đơn hàng”, hệ thống hoàn lại tồn kho một lần. Đơn đã hoàn thành hoặc đã hủy được khóa trạng thái.
+                    </p>
                 </form>
-            </div>
+            </section>
         </div>
 
-        <!-- Danh sách sản phẩm mua -->
         <div class="col-lg-8">
-            <div class="card p-4">
-                <h6 class="fw-semibold border-bottom pb-2 mb-3">Danh sách sách trong đơn hàng</h6>
-
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+            <section class="order-panel overflow-hidden" aria-labelledby="items-heading">
+                <h2 id="items-heading" class="h5 xian-serif-title m-0 p-3 p-sm-4">Sách trong đơn hàng</h2>
+                <div class="table-responsive" tabindex="0" role="region" aria-labelledby="items-heading">
+                    <table class="table table-hover align-middle mb-0 order-items">
+                        <thead>
                         <tr>
-                            <th>Ảnh</th>
-                            <th>Tên sách</th>
-                            <th>Đơn giá</th>
-                            <th class="text-center">Số lượng</th>
-                            <th class="text-end">Thành tiền</th>
+                            <th scope="col">Sách</th>
+                            <th scope="col" class="text-end text-nowrap">Đơn giá</th>
+                            <th scope="col" class="text-center text-nowrap">Số lượng</th>
+                            <th scope="col" class="text-end text-nowrap">Thành tiền</th>
                         </tr>
                         </thead>
                         <tbody>
                         <tr th:each="detail : ${order.orderDetails}">
                             <td>
-                                <img th:src="${detail.book != null and detail.book.imageUrl != null ? detail.book.imageUrl : 'https://via.placeholder.com/45x60'}"
-                                     class="book-img-thumb border" alt="Book"
-                                     onerror="this.src='https://via.placeholder.com/45x60?text=No+Cover'">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="order-book-cover border rounded" aria-hidden="true">
+                                        <img th:if="${detail.book != null and detail.book.imageUrl != null and !detail.book.imageUrl.isEmpty() and (#strings.startsWith(detail.book.imageUrl, 'https://') or #strings.startsWith(detail.book.imageUrl, 'http://') or #strings.startsWith(detail.book.imageUrl, '/'))}"
+                                             th:src="@{${detail.book.imageUrl}}"
+                                             alt="" loading="lazy" onerror="this.remove()">
+                                        <i class="bi bi-journal-bookmark"></i>
+                                    </span>
+                                    <div class="order-book-name">
+                                        <div class="fw-semibold" th:text="${detail.book != null ? detail.book.title : 'Sách đã xóa'}">Tên sách</div>
+                                        <div class="small text-body-secondary" th:text="${detail.book != null ? detail.book.author : ''}">Tác giả</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td>
-                                <div class="fw-semibold" th:text="${detail.book != null ? detail.book.title : 'Sách đã xóa'}">Tên sách</div>
-                                <div class="small text-muted" th:text="${detail.book != null ? detail.book.author : ''}">Tác giả</div>
-                            </td>
-                            <td>
+                            <td class="text-end text-nowrap">
                                 <span th:text="${#numbers.formatDecimal(detail.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
                             </td>
                             <td class="text-center" th:text="${detail.quantity}">1</td>
-                            <td class="text-end fw-semibold">
+                            <td class="text-end fw-semibold text-nowrap">
                                 <span th:text="${#numbers.formatDecimal(detail.price * detail.quantity, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
                             </td>
                         </tr>
                         </tbody>
-                        <tfoot>
-                        <tr class="border-top">
-                            <td colspan="4" class="text-end fw-semibold">Tổng cộng</td>
-                            <td class="text-end fw-semibold text-danger">
-                                <span th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</span>
-                            </td>
-                        </tr>
-                        </tfoot>
                     </table>
                 </div>
-            </div>
+                <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 border-top bg-body-tertiary p-3 p-sm-4">
+                    <span class="fw-semibold">Tổng cộng</span>
+                    <strong class="fs-5 text-danger"
+                            th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</strong>
+                </div>
+            </section>
         </div>
     </div>
-</div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

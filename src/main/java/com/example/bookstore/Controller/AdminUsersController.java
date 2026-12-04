@@ -55,6 +55,16 @@ public class AdminUsersController {
                               HttpSession session,
                               RedirectAttributes redirectAttributes) {
         Optional<User> opt = userRepository.findById(userId);
+        if (opt.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Thành viên không tồn tại.");
+            return "redirect:/admin/users";
+        }
+        if (customRealm == null || (!"AUTO".equalsIgnoreCase(customRealm.strip())
+                && !CultivationHelper.getAllRealms().contains(customRealm.strip()))) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Cảnh giới đã chọn không hợp lệ.");
+            redirectAttributes.addFlashAttribute("invalidRealmUserId", userId);
+            return "redirect:/admin/users";
+        }
         if (opt.isPresent()) {
             User target = opt.get();
             if (customRealm == null || customRealm.trim().isEmpty() || "AUTO".equalsIgnoreCase(customRealm)) {

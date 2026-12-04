@@ -38,7 +38,7 @@ public class BooksServiceImpl implements BooksService {
         Books book = new Books();
         book.setTitle(bookRequest.getTitle());
         book.setAuthor(bookRequest.getAuthor());
-        book.setPrice(bookRequest.getPrice());
+        book.setPrice(bookRequest.getPrice().doubleValue());
         book.setQuantity(bookRequest.getQuantity());
         book.setDescription(bookRequest.getDescription());
         book.setImageUrl(bookRequest.getImageUrl());
@@ -54,11 +54,12 @@ public class BooksServiceImpl implements BooksService {
     @Override
     @Transactional
     public void updateBooks(BookRequest bookRequest) {
-        Books book = booksRepository.findById(bookRequest.getId()).orElse(null);
+        Books book = booksRepository.findForUpdate(bookRequest.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Sách không còn tồn tại."));
         if (book != null) {
             book.setTitle(bookRequest.getTitle());
             book.setAuthor(bookRequest.getAuthor());
-            book.setPrice(bookRequest.getPrice());
+            book.setPrice(bookRequest.getPrice().doubleValue());
             book.setQuantity(bookRequest.getQuantity());
             book.setDescription(bookRequest.getDescription());
             if (bookRequest.getImageUrl() != null && !bookRequest.getImageUrl().trim().isEmpty()) {
@@ -76,7 +77,9 @@ public class BooksServiceImpl implements BooksService {
     @Override
     @Transactional
     public void deleteBooks(Integer id) {
-        booksRepository.deleteById(id);
+        Books book = booksRepository.findForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Sách không còn tồn tại."));
+        booksRepository.delete(book);
     }
 
     @Override

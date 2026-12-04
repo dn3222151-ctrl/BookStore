@@ -1,7 +1,12 @@
 package com.example.bookstore.Controller;
 
+import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
+import com.example.bookstore.Request.FormRules;
+
 import com.example.bookstore.Entity.Role;
 import com.example.bookstore.Entity.User;
+import com.example.bookstore.Repository.UserRepository;
 import com.example.bookstore.Request.LoginRequest;
 import com.example.bookstore.Request.RegisterRequest;
 import com.example.bookstore.Response.LoginReponse;
@@ -21,6 +26,9 @@ public class LoginController {
 
     @Autowired
     private LoginService loginService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @GetMapping("/login")
     public String showLoginForm(@RequestParam(value = "logout", required = false) String logout,
@@ -48,10 +56,14 @@ public class LoginController {
     }
 
     @PostMapping("/login")
-    public String processLogin(@ModelAttribute("loginRequest") LoginRequest loginRequest,
+    public String processLogin(@Valid @ModelAttribute("loginRequest") LoginRequest loginRequest, BindingResult errors,
                                HttpServletRequest request,
                                HttpSession session,
                                Model model) {
+        if (errors.hasErrors()) {
+            model.addAttribute("fieldErrors", FormRules.errors(errors));
+            return "Login";
+        }
         String clientIp = request.getRemoteAddr();
         LoginReponse response = loginService.authenticate(loginRequest, clientIp);
 
@@ -82,9 +94,31 @@ public class LoginController {
     }
 
     @PostMapping("/register")
-    public String processRegister(@ModelAttribute("registerRequest") RegisterRequest registerRequest,
+    public String processRegister(@Valid @ModelAttribute("registerRequest") RegisterRequest registerRequest, BindingResult errors,
                                   Model model) {
-        LoginReponse response = loginService.register(registerRequest);
+        if (!errors.hasFieldErrors("password") && !errors.hasFieldErrors("confirmPassword")
+                && !registerRequest.getPassword().trim().equals(registerRequest.getConfirmPassword().trim())) {
+            errors.rejectValue("confirmPassword", "mismatch", "Mật khẩu xác nhận không khớp.");
+        }
+        if (!errors.hasFieldErrors("username") && userRepository.existsByUsername(registerRequest.getUsername().strip())) {
+            errors.rejectValue("username", "duplicate", "Tên đăng nhập đã được sử dụng.");
+        }
+        String email = registerRequest.getEmail();
+        if (!errors.hasFieldErrors("email") && email != null && !email.isBlank()
+                && userRepository.existsByEmailIgnoreCase(email.strip())) {
+            errors.rejectValue("email", "duplicate", "Email đã được sử dụng.");
+        }
+        if (errors.hasErrors()) {
+            model.addAttribute("fieldErrors", FormRules.errors(errors));
+            return "Register";
+        }
+        LoginReponse response;
+        try {
+            response = loginService.register(registerRequest);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            model.addAttribute("error", "Tên đăng nhập hoặc email đã được sử dụng.");
+            return "Register";
+        }
 
         if (!response.isSuccess()) {
             model.addAttribute("error", response.getMessage());

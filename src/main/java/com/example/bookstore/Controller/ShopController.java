@@ -1,10 +1,14 @@
 package com.example.bookstore.Controller;
 
+import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
+import com.example.bookstore.Request.FormRules;
+import com.example.bookstore.Request.CustomerForms;
+
 import com.example.bookstore.Entity.Books;
 import com.example.bookstore.Entity.Orders;
 import com.example.bookstore.Entity.User;
 import com.example.bookstore.Entity.ViewHistory;
-import com.example.bookstore.Repository.OrdersRepository;
 import com.example.bookstore.Repository.UserRepository;
 import com.example.bookstore.Repository.ViewHistoryRepository;
 import com.example.bookstore.Response.CartItem;
@@ -12,10 +16,13 @@ import com.example.bookstore.Service.BooksService;
 import com.example.bookstore.Service.CategoriesService;
 import com.example.bookstore.Service.CultivationHelper;
 import com.example.bookstore.Service.OrdersService;
+import com.example.bookstore.Service.OrderRejectedException;
+import org.springframework.web.util.WebUtils;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -39,9 +46,6 @@ public class ShopController {
     private OrdersService ordersService;
 
     @Autowired
-    private OrdersRepository ordersRepository;
-
-    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -57,9 +61,22 @@ public class ShopController {
         return cart;
     }
 
-    private int getCartItemCount(HttpSession session) {
-        Map<Integer, Integer> cart = getCartFromSession(session);
-        return cart.values().stream().mapToInt(Integer::intValue).sum();
+    private long getCartItemCount(HttpSession session) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            return getCartFromSession(session).values().stream().mapToLong(Integer::longValue).sum();
+        }
+    }
+
+    private List<CartItem> cartItems(Map<Integer, Integer> cart) {
+        List<CartItem> items = new ArrayList<>();
+        for (var entry : cart.entrySet()) {
+            items.add(new CartItem(entry.getKey(), booksService.getById(entry.getKey()), entry.getValue()));
+        }
+        return items;
+    }
+
+    private boolean canCheckout(List<CartItem> items) {
+        return !items.isEmpty() && items.stream().allMatch(CartItem::isAvailable);
     }
 
     @GetMapping
@@ -68,6 +85,14 @@ public class ShopController {
                               @RequestParam(value = "categoryId", required = false) Integer categoryId,
                               Model model,
                               HttpSession session) {
+        if (keyword != null && keyword.length() > 255) {
+            model.addAttribute("errorMessage", "Từ khóa tối đa 255 ký tự.");
+            keyword = null;
+        }
+        if (categoryId != null && (categoryId < 0 || categoryId > 0 && categoriesService.getCategoryById(categoryId) == null)) {
+            model.addAttribute("errorMessage", "Thể loại lọc không tồn tại.");
+            categoryId = null;
+        }
         List<Books> books = booksService.searchAndFilter(keyword, categoryId);
         User currentUser = (User) session.getAttribute("currentUser");
 
@@ -150,95 +175,99 @@ public class ShopController {
     @PostMapping("/cart/add")
     public String addToCart(@RequestParam("bookId") Integer bookId,
                             @RequestParam(value = "quantity", defaultValue = "1") int quantity,
-                            @RequestParam(value = "redirect", required = false) String redirectUrl,
-                            HttpSession session,
-                            RedirectAttributes redirectAttributes) {
-        Books book = booksService.getById(bookId);
-        if (book != null) {
-            if (book.getQuantity() <= 0) {
-                redirectAttributes.addFlashAttribute("errorMessage", "Sách này hiện đã hết hàng trong kho!");
-                return redirectUrl != null ? "redirect:" + redirectUrl : "redirect:/shop";
-            }
+                            HttpSession session, RedirectAttributes messages) {
+        synchronized (WebUtils.getSessionMutex(session)) {
             Map<Integer, Integer> cart = getCartFromSession(session);
-            int currentQty = cart.getOrDefault(bookId, 0);
-            int newQty = Math.min(book.getQuantity(), currentQty + Math.max(1, quantity));
-            cart.put(bookId, newQty);
-            redirectAttributes.addFlashAttribute("successMessage", "Đã thêm \"" + book.getTitle() + "\" vào kệ sách!");
-        }
-
-        if (redirectUrl != null && !redirectUrl.isEmpty()) {
-            return "redirect:" + redirectUrl;
+            Books book = bookId > 0 ? booksService.getById(bookId) : null;
+            if (quantity <= 0 || book == null) {
+                messages.addFlashAttribute("errorMessage", "Sách hoặc số lượng không hợp lệ.");
+            } else {
+                long requested = (long) cart.getOrDefault(bookId, 0) + quantity;
+                if (requested > book.getQuantity()) {
+                    messages.addFlashAttribute("errorMessage", "Sách “" + book.getTitle() + "” chỉ còn " + book.getQuantity() + " cuốn.");
+                } else {
+                    cart.put(bookId, (int) requested);
+                    messages.addFlashAttribute("successMessage", "Đã thêm “" + book.getTitle() + "” vào giỏ.");
+                }
+            }
         }
         return "redirect:/shop/cart";
     }
 
     @GetMapping("/cart")
     public String viewCart(Model model, HttpSession session) {
-        Map<Integer, Integer> cart = getCartFromSession(session);
-        List<CartItem> cartItems = new ArrayList<>();
-        double totalAmount = 0.0;
-
-        for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
-            Books book = booksService.getById(entry.getKey());
-            if (book != null) {
-                CartItem item = new CartItem(book, entry.getValue());
-                cartItems.add(item);
-                totalAmount += item.getSubtotal();
-            }
+        synchronized (WebUtils.getSessionMutex(session)) {
+            var items = cartItems(getCartFromSession(session));
+            model.addAttribute("cartItems", items);
+            model.addAttribute("totalAmount", items.stream().mapToDouble(CartItem::getSubtotal).sum());
+            model.addAttribute("cartCheckoutAllowed", canCheckout(items));
+            model.addAttribute("cartCount", getCartItemCount(session));
+            model.addAttribute("currentUser", session.getAttribute("currentUser"));
         }
-
-        model.addAttribute("cartItems", cartItems);
-        model.addAttribute("totalAmount", totalAmount);
-        model.addAttribute("cartCount", getCartItemCount(session));
-        model.addAttribute("currentUser", session.getAttribute("currentUser"));
-
         return "Cart";
     }
 
     @PostMapping("/cart/update")
-    public String updateCart(@RequestParam("bookId") Integer bookId,
-                             @RequestParam("quantity") int quantity,
-                             HttpSession session) {
-        Map<Integer, Integer> cart = getCartFromSession(session);
-        if (quantity <= 0) {
-            cart.remove(bookId);
-        } else {
-            Books book = booksService.getById(bookId);
-            if (book != null) {
-                int safeQty = Math.min(book.getQuantity(), quantity);
-                cart.put(bookId, safeQty);
-            }
+    public String updateCart(@RequestParam("bookId") Integer bookId, @RequestParam("quantity") int quantity,
+                             HttpSession session, RedirectAttributes messages) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            String error = applyCartQuantity(getCartFromSession(session), bookId, quantity);
+            if (error != null) messages.addFlashAttribute("errorMessage", error);
         }
         return "redirect:/shop/cart";
     }
 
+    private String applyCartQuantity(Map<Integer, Integer> cart, Integer bookId, int quantity) {
+        if (quantity < 1) return "Số lượng phải là số nguyên từ 1 trở lên.";
+        if (!cart.containsKey(bookId)) return "Sách không có trong giỏ.";
+        Books book = booksService.getById(bookId);
+        if (book == null) return "Sách không còn tồn tại.";
+        if (quantity > book.getQuantity()) return "Sách “" + book.getTitle() + "” chỉ còn " + book.getQuantity() + " cuốn.";
+        cart.put(bookId, quantity);
+        return null;
+    }
+
+    @PostMapping("/cart/quantity")
+    @ResponseBody
+    public ResponseEntity<CartUpdate> updateCartQuantity(@RequestParam Integer bookId, @RequestParam int quantity,
+                                                         HttpSession session) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            Map<Integer, Integer> cart = getCartFromSession(session);
+            String error = applyCartQuantity(cart, bookId, quantity);
+            List<CartItem> items = cartItems(cart);
+            List<CartLine> lines = items.stream().map(item -> new CartLine(item.getBookId(), item.getQuantity(),
+                    item.getStock(), item.getBook() == null ? 0 : item.getBook().getPrice(), item.getSubtotal(), item.isAvailable())).toList();
+            CartUpdate result = new CartUpdate(lines, items.stream().mapToDouble(CartItem::getSubtotal).sum(),
+                    getCartItemCount(session), canCheckout(items), error);
+            return error == null ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+        }
+    }
+
+    public record CartLine(int bookId, int quantity, int stock, double unitPrice, double subtotal, boolean available) {}
+
+    public record CartUpdate(List<CartLine> items, double totalAmount, long cartCount, boolean checkoutAllowed, String error) {}
+
     @GetMapping("/cart/remove/{bookId}")
-    public String removeFromCart(@PathVariable("bookId") Integer bookId,
-                                 HttpSession session) {
-        Map<Integer, Integer> cart = getCartFromSession(session);
-        cart.remove(bookId);
+    public String removeFromCart(@PathVariable("bookId") Integer bookId, HttpSession session) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            getCartFromSession(session).remove(bookId);
+        }
         return "redirect:/shop/cart";
     }
 
     @GetMapping("/checkout")
     @Transactional(readOnly = true)
     public String showCheckout(Model model, HttpSession session) {
-        Map<Integer, Integer> cart = getCartFromSession(session);
-        if (cart.isEmpty()) {
-            return "redirect:/shop";
+        List<CartItem> cartItems;
+        synchronized (WebUtils.getSessionMutex(session)) {
+            cartItems = cartItems(getCartFromSession(session));
         }
-
-        List<CartItem> cartItems = new ArrayList<>();
-        double totalAmount = 0.0;
-
-        for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
-            Books book = booksService.getById(entry.getKey());
-            if (book != null) {
-                CartItem item = new CartItem(book, entry.getValue());
-                cartItems.add(item);
-                totalAmount += item.getSubtotal();
-            }
+        if (cartItems.isEmpty()) return "redirect:/shop/cart";
+        if (!canCheckout(cartItems)) {
+            if (!model.containsAttribute("errorMessage")) model.addAttribute("errorMessage", "Giỏ hàng có sách đã hết, bị xóa hoặc vượt tồn kho. Vui lòng kiểm tra lại.");
+            return viewCart(model, session);
         }
+        double totalAmount = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
 
         User currentUser = (User) session.getAttribute("currentUser");
         CultivationHelper.RealmInfo realm = (currentUser != null)
@@ -262,17 +291,24 @@ public class ShopController {
     }
 
     @PostMapping("/checkout")
-    @Transactional
-    public String processCheckout(@RequestParam("fullName") String fullName,
-                                  @RequestParam("phone") String phone,
-                                  @RequestParam("address") String address,
-                                  @RequestParam(value = "notes", required = false) String notes,
-                                  HttpSession session,
+    public String processCheckout(@Valid @ModelAttribute("checkoutInput") CustomerForms.Checkout input,
+                                  BindingResult errors, Model model, HttpSession session,
                                   RedirectAttributes redirectAttributes) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            return submitCheckout(input, errors, model, session, redirectAttributes);
+        }
+    }
+
+    private String submitCheckout(CustomerForms.Checkout input, BindingResult errors, Model model,
+                                  HttpSession session, RedirectAttributes redirectAttributes) {
         Map<Integer, Integer> cart = getCartFromSession(session);
         if (cart.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Kệ sách rỗng!");
             return "redirect:/shop";
+        }
+        if (errors.hasErrors()) {
+            model.addAttribute("fieldErrors", FormRules.errors(errors));
+            return showCheckout(model, session);
         }
 
         User currentUser = (User) session.getAttribute("currentUser");
@@ -290,29 +326,33 @@ public class ShopController {
             }
         }
 
-        String fullShippingAddress = address + " (Người nhận: " + fullName + " - SĐT: " + phone + ")";
+        String notes = input.getNotes();
+        String fullShippingAddress = input.getAddress().strip() + " (Người nhận: " + input.getFullName().strip() + " - SĐT: " + input.getPhone() + ")";
         if (notes != null && !notes.trim().isEmpty()) {
             fullShippingAddress += " [Ghi chú: " + notes.trim() + "]";
         }
 
-        try {
-            Orders order = ordersService.createOrder(userId, fullShippingAddress, cart);
+        String discountNote = realm.discountPercent > 0 ? " [Ưu đãi " + realm.name + " -" + realm.discountPercent + "%]" : "";
+        if (fullShippingAddress.length() + discountNote.length() > FormRules.SHIPPING_LIMIT) {
+            errors.rejectValue(notes != null && !notes.isBlank() ? "notes" : "address", "length",
+                    "Thông tin giao hàng vượt 255 ký tự khi ghép với họ tên, số điện thoại và ưu đãi. Vui lòng rút gọn.");
+            model.addAttribute("fieldErrors", FormRules.errors(errors));
+            return showCheckout(model, session);
+        }
 
-            // Áp dụng giảm giá theo Cảnh giới Tu tiên
-            if (realm.discountPercent > 0) {
-                double discount = Math.round(order.getTotalAmount() * realm.discountPercent / 100.0);
-                order.setTotalAmount(Math.max(0, order.getTotalAmount() - discount));
-                order.setShippingAddress(order.getShippingAddress() + " [Ưu đãi " + realm.name + " -" + realm.discountPercent + "%]");
-                ordersRepository.save(order);
-            }
+        try {
+            Orders order = ordersService.createOrder(userId, fullShippingAddress + discountNote, new HashMap<>(cart), realm.discountPercent);
 
             session.removeAttribute("cart");
 
             redirectAttributes.addFlashAttribute("successMessage", "Đặt hàng thành công!");
             return "redirect:/shop/order-success/" + order.getId();
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Không thể tạo đơn hàng: " + e.getMessage());
-            return "redirect:/shop/checkout";
+        } catch (OrderRejectedException e) {
+            model.addAttribute("errorMessage", e.getMessage());
+            return showCheckout(model, session);
+        } catch (RuntimeException e) {
+            model.addAttribute("errorMessage", "Không thể tạo đơn hàng. Vui lòng thử lại.");
+            return showCheckout(model, session);
         }
     }
 

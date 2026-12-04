@@ -7,15 +7,10 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script>
-        (function () {
-            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
-        })();
-    </script>
+    <script th:src="@{/js/bookstore-theme.js}"></script>
     <style>
         body { font-size: 14px; }
-        .post-content { white-space: pre-line; }
+        .post-content { white-space: pre-line; overflow-wrap: anywhere; }
     </style>
 </head>
 <body class="bg-body-tertiary">
@@ -25,7 +20,8 @@
         <a class="navbar-brand fw-semibold" th:href="@{/shop}">
             <i class="bi bi-book-half me-1"></i> BookStore
         </a>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 xian-wrap">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
             <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Trang chủ</a>
             <a th:if="${currentUser != null}" th:href="@{/account}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-person-circle me-1"></i> <span th:text="${currentUser.fullName}">Tài khoản</span>
@@ -36,19 +32,23 @@
 </nav>
 
 <div class="container py-4" style="max-width: 860px;">
-    <div class="mb-4">
-        <h4 class="fw-semibold mb-1"><i class="bi bi-chat-dots me-2"></i>Diễn đàn Độc giả</h4>
+    <div class="xian-banner rounded p-3 p-sm-4 mb-4">
+<span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-br" aria-hidden="true"></span>
+        <h1 class="h4 xian-serif-title fw-semibold mb-1"><i class="bi bi-chat-dots me-2"></i>Diễn đàn Độc giả</h1>
         <p class="text-body-secondary mb-0">Nơi giao lưu, review sách và chia sẻ câu chuyện cùng cộng đồng BookStore.</p>
     </div>
 
     <!-- Thông báo -->
     <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show">
         <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
     <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show">
         <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
 
     <!-- Form đăng bài -->
@@ -57,10 +57,14 @@
             <h6 class="fw-semibold mb-3">Tạo chủ đề thảo luận mới</h6>
             <form th:action="@{/forum/post}" method="post">
                 <div class="mb-2">
-                    <input type="text" name="title" class="form-control form-control-sm" placeholder="Tiêu đề bài viết..." required>
+                    <label for="forumTitle" class="form-label small">Tiêu đề</label>
+                    <input id="forumTitle" type="text" name="title" class="form-control form-control-sm" placeholder="Tiêu đề bài viết..." required maxlength="255" pattern=".*\S.*" th:value="${postTitle}">
+                            <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['title'] != null}" th:text="${postErrors['title']}"></div>
                 </div>
                 <div class="mb-3">
-                    <textarea name="content" rows="3" class="form-control form-control-sm" placeholder="Chia sẻ cảm nhận hoặc câu chuyện của bạn..." required></textarea>
+                    <label for="forumContent" class="form-label small">Nội dung</label>
+                    <textarea id="forumContent" name="content" rows="3" class="form-control form-control-sm" placeholder="Chia sẻ cảm nhận hoặc câu chuyện của bạn..." required maxlength="10000" th:text="${postContent}"></textarea>
+                            <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['content'] != null}" th:text="${postErrors['content']}"></div>
                 </div>
                 <button type="submit" class="btn btn-dark btn-sm">
                     <i class="bi bi-send me-1"></i> Đăng bài
@@ -70,7 +74,7 @@
     </div>
 
     <!-- Thông báo cho khách chưa đăng nhập -->
-    <div th:if="${currentUser == null}" class="alert alert-secondary d-flex justify-content-between align-items-center mb-4">
+    <div th:if="${currentUser == null}" class="alert alert-secondary d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
         <span><i class="bi bi-info-circle me-2"></i>Đăng nhập tài khoản để đăng bài và bình luận cùng mọi người.</span>
         <a th:href="@{/login}" class="btn btn-dark btn-sm">Đăng nhập ngay</a>
     </div>
@@ -86,7 +90,7 @@
          class="card mb-3"
          th:classappend="${postRealm != null ? postRealm.frameClass : ''}">
         <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start mb-2">
+            <div class="d-flex gap-2 justify-content-between align-items-start mb-2 xian-wrap">
                 <div>
                     <h6 class="fw-semibold mb-1">
                         <i th:if="${postRealm != null and postRealm.highRealm}" class="bi bi-stars text-warning me-1" title="Bài viết của cao thủ cảnh giới cao"></i>
@@ -124,7 +128,7 @@
                 <div th:each="cmt : ${post.comments}"
                      th:with="cmtRealm=${userRealmMap[cmt.user.id]}"
                      class="bg-body-tertiary rounded p-2 mb-2">
-                    <div class="d-flex justify-content-between small">
+                    <div class="d-flex flex-wrap gap-2 justify-content-between small xian-wrap">
                         <span>
                             <strong th:classappend="${cmtRealm != null ? cmtRealm.nameClass : ''}" th:text="${cmt.user.fullName}">Người bình luận</strong>
                             <span th:if="${cmtRealm != null}"
@@ -135,15 +139,16 @@
                         </span>
                         <span class="text-body-secondary" th:text="${#temporals.format(cmt.createdAt, 'dd/MM HH:mm')}">Giờ</span>
                     </div>
-                    <div class="mt-1" th:text="${cmt.content}">Nội dung bình luận</div>
+                    <div class="mt-1 xian-wrap" th:text="${cmt.content}">Nội dung bình luận</div>
                 </div>
 
                 <!-- Form gửi bình luận -->
                 <form th:if="${currentUser != null}" th:action="@{/forum/comment}" method="post" class="d-flex gap-2 mt-2">
                     <input type="hidden" name="postId" th:value="${post.id}">
-                    <input type="text" name="content" class="form-control form-control-sm" placeholder="Viết bình luận..." required>
+                    <input type="text" name="content" aria-label="Nội dung bình luận" class="form-control form-control-sm" placeholder="Viết bình luận..." required maxlength="10000" pattern=".*\S.*" th:value="${commentPostId == post.id ? commentContent : null}">
                     <button type="submit" class="btn btn-outline-secondary btn-sm">Gửi</button>
                 </form>
+                <div class="invalid-feedback d-block" th:if="${commentError != null and commentPostId == post.id}" th:text="${commentError}"></div>
             </div>
         </div>
     </div>

@@ -1,6 +1,8 @@
 package com.example.bookstore.Controller;
 
 import com.example.bookstore.Entity.Orders;
+import com.example.bookstore.Entity.OrderStatus;
+import com.example.bookstore.Service.OrderRejectedException;
 import com.example.bookstore.Entity.User;
 import com.example.bookstore.Service.OrdersService;
 import jakarta.servlet.http.HttpSession;
@@ -25,6 +27,10 @@ public class OrdersController {
                              Model model,
                              HttpSession session) {
         List<Orders> orders;
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status) && !isKnownStatus(status)) {
+            model.addAttribute("errorMessage", "Trạng thái lọc không hợp lệ.");
+            status = null;
+        }
         if (status != null && !status.trim().isEmpty() && !status.equalsIgnoreCase("ALL")) {
             orders = ordersService.getOrdersByStatus(status.trim());
         } else {
@@ -68,11 +74,17 @@ public class OrdersController {
                                @RequestParam("status") String status,
                                RedirectAttributes redirectAttributes,
                                HttpSession session) {
+        if (!isKnownStatus(status)) {
+            redirectAttributes.addFlashAttribute("statusError", "Chọn trạng thái đơn hàng hợp lệ.");
+            return "redirect:/admin/orders/" + id;
+        }
         try {
             ordersService.updateOrderStatus(id, status);
             redirectAttributes.addFlashAttribute("successMessage", "Cập nhật trạng thái đơn hàng #" + id + " thành công!");
+        } catch (OrderRejectedException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Lỗi: " + e.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể cập nhật trạng thái đơn hàng.");
         }
 
         return "redirect:/admin/orders/" + id;
@@ -85,10 +97,18 @@ public class OrdersController {
         try {
             ordersService.cancelOrder(id);
             redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn hàng #" + id + " và hoàn lại số lượng sách vào kho!");
+        } catch (OrderRejectedException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Lỗi khi hủy đơn hàng: " + e.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể hủy đơn hàng.");
         }
 
         return "redirect:/admin/orders";
+    }
+    private boolean isKnownStatus(String status) {
+        for (OrderStatus allowed : OrderStatus.values()) {
+            if (allowed.name().equals(status)) return true;
+        }
+        return false;
     }
 }

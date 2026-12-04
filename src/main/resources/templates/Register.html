@@ -1,27 +1,29 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng ký tài khoản - BookStore</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        /* Chỉ 2 dòng CSS tùy chỉnh */
-        body { font-size: 14px; background-color: #f8f9fa; }
-        .register-card { width: 460px; max-width: 100%; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
+    <script th:src="@{/js/bookstore-theme.js}"></script>
 </head>
-<body>
+<body class="bg-body-tertiary">
+<div class="container d-flex justify-content-end pt-3"><button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button></div>
 
-<div class="min-vh-100 d-flex align-items-center justify-content-center p-3">
-    <div class="card register-card p-4">
+<div class="container d-flex justify-content-center py-4 py-md-5">
+    <div class="xian-auth-card xian-banner rounded p-3 p-sm-4">
+<span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+<span class="xian-corner xian-corner-br" aria-hidden="true"></span>
 
         <!-- Tiêu đề -->
         <div class="text-center mb-4">
             <div class="fs-3 mb-2"><i class="bi bi-book-half"></i></div>
-            <h5 class="fw-semibold mb-1">Đăng ký tài khoản</h5>
-            <p class="small text-muted mb-0">Trở thành thành viên BookStore</p>
+            <h1 class="h4 xian-serif-title fw-semibold mb-1">Đăng ký tài khoản</h1>
+            <p class="small text-body-secondary mb-0">Trở thành thành viên BookStore</p>
         </div>
 
         <!-- Thông báo lỗi -->
@@ -31,56 +33,61 @@
 
         <form th:action="@{/register}" th:object="${registerRequest}" method="post">
             <div class="mb-3">
-                <label class="form-label small text-muted">Tên đăng nhập *</label>
+                <label class="form-label small text-body-secondary">Tên đăng nhập *</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-person"></i></span>
-                    <input type="text" th:field="*{username}" class="form-control"
-                           placeholder="Tên đăng nhập viết liền không dấu" required>
+                    <input type="text" th:field="*{username}" autocomplete="username" class="form-control"
+                           placeholder="Tên đăng nhập viết liền không dấu" required maxlength="50" minlength="3" pattern="[a-zA-Z0-9_.\-]{3,50}">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['username'] != null}" th:text="${fieldErrors['username']}"></div>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label small text-muted">Họ và tên *</label>
+                <label class="form-label small text-body-secondary">Họ và tên *</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-card-text"></i></span>
-                    <input type="text" th:field="*{fullName}" class="form-control"
-                           placeholder="Nguyễn Văn A" required>
+                    <input type="text" th:field="*{fullName}" autocomplete="name" class="form-control"
+                           placeholder="Nguyễn Văn A" required maxlength="100" pattern="\p{L}[\p{L}\p{M}]*(?:[ '\u2019.\-]\p{L}[\p{L}\p{M}]*)*">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['fullName'] != null}" th:text="${fieldErrors['fullName']}"></div>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label small text-muted">Email</label>
+                <label class="form-label small text-body-secondary">Email</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                    <input type="email" th:field="*{email}" class="form-control"
-                           placeholder="vidu@gmail.com">
+                    <input type="email" th:field="*{email}" autocomplete="email" class="form-control"
+                           placeholder="vidu@gmail.com" maxlength="100">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['email'] != null}" th:text="${fieldErrors['email']}"></div>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label small text-muted">Mật khẩu *</label>
+                <label class="form-label small text-body-secondary">Mật khẩu *</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                    <input type="password" th:field="*{password}" class="form-control"
-                           placeholder="Nhập mật khẩu" required>
+                    <input type="password" name="password" id="password" autocomplete="new-password" class="form-control"
+                           placeholder="Nhập mật khẩu" required maxlength="255" minlength="4">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['password'] != null}" th:text="${fieldErrors['password']}"></div>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label small text-muted">Xác nhận mật khẩu *</label>
+                <label class="form-label small text-body-secondary">Xác nhận mật khẩu *</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
-                    <input type="password" th:field="*{confirmPassword}" class="form-control"
-                           placeholder="Nhập lại mật khẩu" required>
+                    <input type="password" name="confirmPassword" id="confirmPassword" autocomplete="new-password" class="form-control"
+                           placeholder="Nhập lại mật khẩu" required maxlength="255" minlength="4">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['confirmPassword'] != null}" th:text="${fieldErrors['confirmPassword']}"></div>
                 </div>
             </div>
 
             <button type="submit" class="btn btn-dark w-100">Tạo tài khoản</button>
         </form>
 
-        <div class="text-center small text-muted mt-3">
+        <div class="text-center small text-body-secondary mt-3">
             Đã có tài khoản?
-            <a th:href="@{/login}" class="fw-semibold text-dark text-decoration-none">Đăng nhập</a>
+            <a th:href="@{/login}" class="fw-semibold text-body text-decoration-none">Đăng nhập</a>
         </div>
     </div>
 </div>

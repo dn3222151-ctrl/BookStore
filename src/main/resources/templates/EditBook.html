@@ -1,27 +1,25 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chỉnh Sửa Sách - BookStore Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        /* Chỉ 2 dòng CSS tùy chỉnh */
-        body { font-size: 14px; background-color: #f8f9fa; }
-        .preview-img { width: 100px; height: 140px; object-fit: cover; }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
+    <script th:src="@{/js/bookstore-theme.js}"></script>
 </head>
-<body>
+<body class="bg-body-tertiary">
+<div class="container d-flex justify-content-end pt-3"><button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button></div>
 
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            <div class="card p-4">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h5 class="fw-semibold mb-0">
+            <div class="xian-banner rounded p-3 p-sm-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                    <h1 class="h4 xian-serif-title fw-semibold mb-0">
                         Chỉnh sửa sách #<span th:text="${editBook.id}">1</span>
-                    </h5>
+                    </h1>
                     <a th:href="@{/books/hienthi}" class="btn btn-outline-secondary btn-sm">
                         <i class="bi bi-arrow-left"></i> Quay lại
                     </a>
@@ -29,46 +27,52 @@
 
                 <form th:action="@{/books/update}" th:object="${editBook}" method="post">
                     <input type="hidden" th:field="*{id}">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['id'] != null}" th:text="${fieldErrors['id']}"></div>
 
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label small text-muted">Tên sách *</label>
-                            <input type="text" th:field="*{title}" class="form-control" required>
+                            <label for="title" class="form-label small text-body-secondary">Tên sách *</label>
+                            <input type="text" th:field="*{title}" class="form-control" required maxlength="255" pattern=".*\S.*">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['title'] != null}" th:text="${fieldErrors['title']}"></div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small text-muted">Thể loại *</label>
-                            <select th:field="*{categoryId}" class="form-select" required>
-                                <option value="0">-- Chọn thể loại --</option>
-                                <option th:each="cat : ${listcategories}" th:value="${cat.id}" th:text="${cat.name}"></option>
+                            <label for="categoryId" class="form-label small text-body-secondary">Thể loại *</label>
+                            <select id="categoryId" name="categoryId" class="form-select" required>
+                                <option value="">-- Chọn thể loại --</option>
+                                <option th:each="cat : ${listcategories}" th:value="${cat.id}" th:text="${cat.name}" th:selected="${editBook.categoryId == cat.id}"></option>
                             </select>
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['categoryId'] != null}" th:text="${fieldErrors['categoryId']}"></div>
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label small text-muted">Tác giả</label>
-                            <input type="text" th:field="*{author}" class="form-control">
+                            <label for="author" class="form-label small text-body-secondary">Tác giả</label>
+                            <input type="text" th:field="*{author}" class="form-control" maxlength="150">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['author'] != null}" th:text="${fieldErrors['author']}"></div>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small text-muted">Giá bán (VNĐ) *</label>
-                            <input type="number" th:field="*{price}" class="form-control" min="0" required>
+                            <label for="price" class="form-label small text-body-secondary">Giá bán (VNĐ) *</label>
+                            <input type="number" th:field="*{price}" class="form-control"  required min="0.01" max="99999999.99" step="0.01">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['price'] != null}" th:text="${fieldErrors['price']}"></div>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small text-muted">Số lượng kho *</label>
-                            <input type="number" th:field="*{quantity}" class="form-control" min="0" required>
+                            <label for="quantity" class="form-label small text-body-secondary">Số lượng kho *</label>
+                            <input type="number" th:field="*{quantity}" class="form-control" min="0" required max="2147483647" step="1">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['quantity'] != null}" th:text="${fieldErrors['quantity']}"></div>
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label small text-muted">URL Hình ảnh bìa sách</label>
-                            <input type="url" th:field="*{imageUrl}" class="form-control" placeholder="https://...">
+                            <label for="imageUrl" class="form-label small text-body-secondary">URL Hình ảnh bìa sách</label>
+                            <input type="url" th:field="*{imageUrl}" class="form-control" maxlength="2048"
+                                   placeholder="Để trống để giữ ảnh hiện tại">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['imageUrl'] != null}" th:text="${fieldErrors['imageUrl']}"></div>
                         </div>
 
                         <div class="col-12" th:if="${editBook.imageUrl != null and !editBook.imageUrl.isEmpty()}">
-                            <label class="form-label small text-muted">Ảnh hiện tại</label><br>
-                            <img th:src="${editBook.imageUrl}" class="preview-img border" alt="Cover Preview"
-                                 onerror="this.src='https://via.placeholder.com/100x140?text=Error'">
+                            <div class="form-label small text-body-secondary">Ảnh hiện tại</div><span class="xian-thumb border rounded" aria-hidden="true"><img th:if="${editBook != null and editBook.imageUrl != null and !editBook.imageUrl.isEmpty() and (#strings.startsWith(editBook.imageUrl, 'https://') or #strings.startsWith(editBook.imageUrl, 'http://') or #strings.startsWith(editBook.imageUrl, '/'))}" th:src="@{${editBook.imageUrl}}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><i class="bi bi-journal-bookmark"></i></span>
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label small text-muted">Mô tả nội dung</label>
+                            <label for="description" class="form-label small text-body-secondary">Mô tả nội dung</label>
                             <textarea th:field="*{description}" class="form-control" rows="4"></textarea>
                         </div>
 

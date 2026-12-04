@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,21 +7,13 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script>
-        (function () {
-            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
-        })();
-    </script>
-    <style>
-        body { font-size: 14px; }
-        .login-card { width: 420px; max-width: 100%; }
-    </style>
+    <script th:src="@{/js/bookstore-theme.js}"></script>
 </head>
-<body>
+<body class="bg-body-tertiary">
+<div class="container d-flex justify-content-end pt-3"><button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button></div>
 
-<div class="min-vh-100 d-flex align-items-center justify-content-center p-3">
-    <div class="card login-card xian-banner shadow-sm p-4">
+<div class="container d-flex justify-content-center py-4 py-md-5">
+    <div class="xian-auth-card xian-banner rounded p-3 p-sm-4">
         <span class="xian-corner xian-corner-tl"></span>
         <span class="xian-corner xian-corner-tr"></span>
         <span class="xian-corner xian-corner-bl"></span>
@@ -30,7 +22,7 @@
         <!-- Tiêu đề -->
         <div class="text-center mb-4">
             <div class="fs-3 mb-2"><i class="bi bi-book-half"></i></div>
-            <h5 class="fw-semibold mb-1">Đăng nhập BookStore</h5>
+            <h1 class="h4 xian-serif-title fw-semibold mb-1">Đăng nhập BookStore</h1>
             <p class="small text-body-secondary mb-0">Chào mừng bạn quay trở lại</p>
         </div>
 
@@ -48,7 +40,8 @@
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-person"></i></span>
                     <input type="text" id="username" th:field="*{username}" class="form-control"
-                           placeholder="admin, nhanvien hoặc khachhang" required autofocus>
+                           autocomplete="username" placeholder="Nhập tên đăng nhập" required autofocus maxlength="50">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['username'] != null}" th:text="${fieldErrors['username']}"></div>
                 </div>
             </div>
 
@@ -56,8 +49,9 @@
                 <label for="password" class="form-label small text-body-secondary">Mật khẩu</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                    <input type="password" id="password" th:field="*{password}" class="form-control"
-                           placeholder="Nhập mật khẩu" required>
+                    <input type="password" id="password" name="password" class="form-control"
+                           autocomplete="current-password" placeholder="Nhập mật khẩu" required maxlength="255">
+                            <div class="invalid-feedback d-block" th:if="${fieldErrors != null and fieldErrors['password'] != null}" th:text="${fieldErrors['password']}"></div>
                 </div>
             </div>
 
