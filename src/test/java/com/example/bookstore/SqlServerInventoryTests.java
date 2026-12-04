@@ -37,6 +37,26 @@ class SqlServerInventoryTests {
     @Autowired PlatformTransactionManager transactionManager;
 
     @Test
+    @Transactional(readOnly = true)
+    void searchesExistingOrdersByIdAndCustomerNameWithStatus() {
+        Orders sample = orders.findAllByOrderByOrderDateDesc().stream()
+                .filter(order -> order.getUser() != null && order.getUser().getFullName() != null
+                        && !order.getUser().getFullName().isBlank() && order.getStatus() != null)
+                .findFirst().orElseThrow();
+        int id = sample.getId();
+        String name = sample.getUser().getFullName().strip();
+        String differentStatus = "COMPLETED".equalsIgnoreCase(sample.getStatus()) ? "PENDING" : "COMPLETED";
+
+        assertTrue(service.searchOrders(String.valueOf(id), "ALL").stream().anyMatch(order -> order.getId() == id));
+        var byCustomer = service.searchOrders(" " + name.toUpperCase(java.util.Locale.ROOT) + " ", sample.getStatus());
+        assertTrue(byCustomer.stream().anyMatch(order -> order.getId() == id));
+        assertTrue(byCustomer.stream().allMatch(order -> sample.getStatus().equalsIgnoreCase(order.getStatus())));
+        assertTrue(service.searchOrders(name, differentStatus).stream().noneMatch(order -> order.getId() == id));
+        assertTrue(service.searchOrders("%", "ALL").stream().allMatch(order ->
+                order.getUser() != null && order.getUser().getFullName() != null && order.getUser().getFullName().contains("%")));
+    }
+
+    @Test
     void concurrentCheckoutAndCancellationUseRealDatabaseLocks() throws Exception {
         var category = categories.findAll().stream().findFirst().orElseThrow();
         int buyer = users.findAll().stream().findFirst().orElseThrow().getId();

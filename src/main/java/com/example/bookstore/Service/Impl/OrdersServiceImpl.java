@@ -5,7 +5,6 @@ import com.example.bookstore.Entity.OrderDetails;
 import com.example.bookstore.Entity.Orders;
 import com.example.bookstore.Entity.OrderStatus;
 import com.example.bookstore.Service.OrderRejectedException;
-import java.math.BigDecimal;
 import com.example.bookstore.Entity.User;
 import com.example.bookstore.Repository.BooksRepository;
 import com.example.bookstore.Repository.OrdersRepository;
@@ -15,10 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 @Service
 public class OrdersServiceImpl implements OrdersService {
@@ -43,6 +44,15 @@ public class OrdersServiceImpl implements OrdersService {
             return getAllOrders();
         }
         return ordersRepository.findByStatusOrderByOrderDateDesc(status.trim());
+    }
+
+    @Override
+    public List<Orders> searchOrders(String keyword, String status) {
+        String term = keyword == null ? "" : keyword.strip();
+        String pattern = term.isEmpty() ? null : "%" + term.replace("!", "!!")
+                .replace("%", "!%").replace("_", "!_").replace("[", "![") + "%";
+        String searchStatus = status == null ? "" : status.strip().toUpperCase(Locale.ROOT);
+        return ordersRepository.searchOrders(pattern, searchStatus.isEmpty() || "ALL".equals(searchStatus) ? null : searchStatus);
     }
 
     @Override

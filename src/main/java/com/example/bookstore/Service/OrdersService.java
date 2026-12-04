@@ -11,6 +11,8 @@ public interface OrdersService {
 
     List<Orders> getOrdersByStatus(String status);
 
+    List<Orders> searchOrders(String keyword, String status);
+
     Orders getOrderById(Integer id);
 
     List<Orders> getOrdersByUserId(Integer userId);
@@ -23,4 +25,3 @@ public interface OrdersService {
 
     void cancelOrder(Integer orderId);
 }
-
