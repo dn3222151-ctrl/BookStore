@@ -38,4 +38,11 @@ public class ForumPost {
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @OrderBy("createdAt ASC")
     private List<ForumComment> comments = new ArrayList<>();
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "book_id")
+    private Books book;
+
+    @Column(name = "rating")
+    private Integer rating;
 }

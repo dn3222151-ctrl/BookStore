@@ -1251,3 +1251,425 @@ dialog.breakthrough-overlay {
     .realm-frame-7, .realm-frame-8, .progress-bar.realm-progress-flow { animation: none !important; }
     .realm-reveal { opacity: 1; transform: none; }
 }
+
+/* =========================================================================
+   KHỐI SÁCH BÁN CHẠY NHẤT (BEST SELLERS)
+   ========================================================================= */
+.bs-section {
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+.bs-header {
+    padding: 18px 22px 0 22px;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.bs-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.25rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+.bs-flame-icon {
+    color: #e11d48;
+    font-size: 1.35rem;
+}
+
+.bs-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.bs-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+}
+
+.bs-tabs-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.bs-tab-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 2px 12px 2px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+    border-bottom: 2.5px solid transparent;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.bs-tab-btn:hover {
+    color: #e11d48;
+}
+
+.bs-tab-btn.active {
+    color: #e11d48;
+    font-weight: 700;
+    border-bottom-color: #e11d48;
+}
+
+.bs-tab-arrow {
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    color: var(--bs-secondary-color);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.bs-tab-arrow:hover {
+    color: #e11d48;
+    border-color: #e11d48;
+}
+
+.bs-rank-list {
+    border-right: 1px solid var(--bs-border-color);
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.bs-rank-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--bs-border-color);
+    border-left: 3.5px solid transparent;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.bs-rank-item:last-child {
+    border-bottom: none;
+}
+
+.bs-rank-item:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+.bs-rank-item.active {
+    background: rgba(225, 29, 72, 0.06);
+    border-left-color: #e11d48;
+}
+
+[data-bs-theme="dark"] .bs-rank-item.active {
+    background: rgba(244, 63, 94, 0.14);
+}
+
+.bs-rank-num {
+    font-size: 1.2rem;
+    font-weight: 800;
+    width: 22px;
+    text-align: center;
+    flex-shrink: 0;
+    color: var(--bs-secondary-color);
+}
+
+.bs-rank-num.top-3 {
+    color: #e11d48;
+}
+
+.bs-rank-thumb {
+    width: 58px;
+    height: 76px;
+    border-radius: 8px;
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.bs-rank-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bs-rank-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    margin-bottom: 4px;
+}
+
+.bs-rank-badge.top-3 {
+    background: rgba(225, 29, 72, 0.1);
+    color: #e11d48;
+}
+
+.bs-rank-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+.bs-preview-pane {
+    padding: 24px 26px;
+}
+
+.bs-preview-cover {
+    width: 100%;
+    max-width: 210px;
+    aspect-ratio: 3 / 4;
+    border-radius: 12px;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.1);
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin: 0 auto;
+}
+
+.bs-preview-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.bs-preview-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.bs-preview-title:hover {
+    color: #e11d48;
+}
+
+.bs-price-final {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: #e11d48;
+}
+
+.bs-price-old {
+    font-size: 0.95rem;
+    color: var(--bs-secondary-color);
+    text-decoration: line-through;
+}
+
+.bs-discount-pill {
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.bs-add-btn {
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff;
+    font-weight: 700;
+    padding: 10px 18px;
+    border-radius: 8px;
+}
+
+.bs-add-btn:hover {
+    background: #be123c;
+    border-color: #be123c;
+    color: #ffffff;
+}
+
+.bs-desc-box {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.bs-desc-text {
+    font-size: 0.88rem;
+    line-height: 1.65;
+    color: var(--bs-secondary-color);
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+@media (max-width: 991.98px) {
+    .bs-rank-list {
+        border-right: none;
+        border-bottom: 1px solid var(--bs-border-color);
+        max-height: 320px;
+    }
+}
+
+.bs-rank-thumb img + .bs-fallback-icon {
+    display: none;
+}
+
+/* ===== ĐÁNH GIÁ SẢN PHẨM TRONG BEST SELLERS & BOOK DETAIL ===== */
+.bs-preview-pane {
+    max-height: 540px;
+    overflow-y: auto;
+}
+
+.bs-rating-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(245, 158, 11, 0.14);
+    color: #d97706;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+[data-bs-theme="dark"] .bs-rating-pill {
+    color: #fbbf24;
+}
+
+.bs-reviews-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    margin-top: 18px;
+}
+
+.bs-review-row {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.bs-review-row:last-child {
+    border-bottom: none;
+}
+
+.bs-review-stars {
+    color: #f59e0b;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+
+.bs-review-text {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--bs-body-color);
+    white-space: pre-line;
+}
+
+.bs-review-text.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.bs-see-more-btn {
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin-top: 4px;
+    color: #2563eb;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.bs-detail-full-btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 10px 16px;
+    margin-top: 16px;
+    border-radius: 8px;
+    border: 1.5px solid #e11d48;
+    color: #e11d48;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.bs-detail-full-btn:hover {
+    background: #e11d48;
+    color: #ffffff;
+}
+
+/* Bộ chọn sao tương tác ở BookDetail & Forum */
+.star-picker {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    gap: 4px;
+}
+
+.star-picker input {
+    display: none;
+}
+
+.star-picker label {
+    font-size: 1.4rem;
+    color: var(--bs-secondary-color);
+    opacity: 0.45;
+    cursor: pointer;
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.star-picker input:checked ~ label,
+.star-picker label:hover,
+.star-picker label:hover ~ label {
+    color: #f59e0b;
+    opacity: 1;
+}
+
+@media (max-width: 575.98px) {
+    .bs-review-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}

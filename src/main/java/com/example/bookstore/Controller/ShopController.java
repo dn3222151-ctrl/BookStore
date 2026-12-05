@@ -28,6 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import com.example.bookstore.Entity.OrderDetails;
+import com.example.bookstore.Repository.OrdersRepository;
+
+import com.example.bookstore.Entity.ForumPost;
+import com.example.bookstore.Repository.ForumPostRepository;
+import java.time.format.DateTimeFormatter;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -50,6 +56,12 @@ public class ShopController {
 
     @Autowired
     private ViewHistoryRepository viewHistoryRepository;
+
+    @Autowired(required = false)
+    private OrdersRepository ordersRepository;
+
+    @Autowired(required = false)
+    private ForumPostRepository forumPostRepository;
 
     @SuppressWarnings("unchecked")
     private Map<Integer, Integer> getCartFromSession(HttpSession session) {
@@ -116,7 +128,7 @@ public class ShopController {
         model.addAttribute("keyword", keyword);
         model.addAttribute("cartCount", getCartItemCount(session));
         model.addAttribute("currentUser", currentUser);
-
+        model.addAttribute("bestSellerBooks", buildBestSellers());
         return "Shop";
     }
 
@@ -130,17 +142,11 @@ public class ShopController {
             return "redirect:/shop";
         }
 
-        // Lưu lịch sử xem và lấy cảnh giới nếu đã đăng nhập
         User currentUser = (User) session.getAttribute("currentUser");
+        CultivationHelper.RealmInfo currentRealm = null;
         if (currentUser != null) {
-            Optional<ViewHistory> existing = viewHistoryRepository.findByUserIdAndBookId(currentUser.getId(), book.getId());
-            ViewHistory history = existing.orElseGet(ViewHistory::new);
-            history.setUser(currentUser);
-            history.setBook(book);
-            history.setViewedAt(LocalDateTime.now());
-            viewHistoryRepository.save(history);
-
-            model.addAttribute("currentRealm", resolveCurrentRealm(session));
+            currentRealm = resolveCurrentRealm(session);
+            model.addAttribute("currentRealm", currentRealm);
         }
 
         List<Books> relatedBooks = Collections.emptyList();
@@ -152,12 +158,91 @@ public class ShopController {
                     .toList();
         }
 
+        List<ForumPost> bookReviews = forumPostRepository != null
+                ? forumPostRepository.findByBookIdAndRatingIsNotNullOrderByCreatedAtDesc(book.getId())
+                : Collections.emptyList();
+        double avgRating = bookReviews.stream()
+                .filter(r -> r.getRating() != null)
+                .mapToInt(ForumPost::getRating)
+                .average()
+                .orElse(0.0);
+
+        Map<Integer, CultivationHelper.RealmInfo> reviewRealmMap = new HashMap<>();
+        if (currentUser != null && currentRealm != null) {
+            reviewRealmMap.put(currentUser.getId(), currentRealm);
+        }
+        for (ForumPost r : bookReviews) {
+            if (r.getUser() != null) {
+                reviewRealmMap.computeIfAbsent(r.getUser().getId(),
+                        uid -> CultivationHelper.calculateForUser(r.getUser(), ordersService.getOrdersByUserId(uid)));
+            }
+        }
+
+        // Lưu lịch sử xem ở cuối để không giữ write-lock trong lúc chạy các câu SELECT trên
+        if (currentUser != null) {
+            User freshUser = userRepository.findById(currentUser.getId()).orElse(currentUser);
+            Optional<ViewHistory> existing = viewHistoryRepository.findByUserIdAndBookId(freshUser.getId(), book.getId());
+            ViewHistory history = existing.orElseGet(ViewHistory::new);
+            history.setUser(freshUser);
+            history.setBook(book);
+            history.setViewedAt(LocalDateTime.now());
+            viewHistoryRepository.save(history);
+        }
+
         model.addAttribute("book", book);
         model.addAttribute("relatedBooks", relatedBooks);
+        model.addAttribute("bookReviews", bookReviews);
+        model.addAttribute("reviewCount", bookReviews.size());
+        model.addAttribute("avgRating", Math.round(avgRating * 10.0) / 10.0);
+        model.addAttribute("reviewRealmMap", reviewRealmMap);
         model.addAttribute("cartCount", getCartItemCount(session));
         model.addAttribute("currentUser", currentUser);
 
         return "BookDetail";
+    }
+
+    @PostMapping("/book/{id}/review")
+    @Transactional
+    public String submitBookReview(@PathVariable("id") Integer id,
+                                   @RequestParam("rating") int rating,
+                                   @RequestParam("content") String content,
+                                   HttpSession session,
+                                   RedirectAttributes redirectAttributes) {
+        User currentUser = (User) session.getAttribute("currentUser");
+        if (currentUser == null) {
+            return "redirect:/login?required=true";
+        }
+
+        Books book = booksService.getById(id);
+        if (book == null) {
+            return "redirect:/shop";
+        }
+
+        String trimmed = content != null ? content.trim() : "";
+        if (rating < 1 || rating > 5) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Số sao đánh giá phải từ 1 đến 5.");
+            return "redirect:/shop/book/" + id + "?reviewed=1";
+        }
+        if (trimmed.isEmpty() || trimmed.length() > 2000) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Nội dung đánh giá từ 1 đến 2000 ký tự.");
+            return "redirect:/shop/book/" + id + "?reviewed=1";
+        }
+
+        if (forumPostRepository != null) {
+            User freshUser = userRepository.findById(currentUser.getId()).orElse(currentUser);
+            ForumPost review = new ForumPost();
+            review.setUser(freshUser);
+            review.setBook(book);
+            review.setRating(rating);
+            String title = "Đánh giá sách: " + book.getTitle();
+            review.setTitle(title.length() > 255 ? title.substring(0, 255) : title);
+            review.setContent(trimmed);
+            review.setCreatedAt(LocalDateTime.now());
+            forumPostRepository.saveAndFlush(review);
+            redirectAttributes.addFlashAttribute("successMessage", "Cảm ơn bạn đã gửi đánh giá sản phẩm!");
+        }
+
+        return "redirect:/shop/book/" + id + "?reviewed=1";
     }
 
     @GetMapping("/history")
@@ -425,4 +510,111 @@ public class ShopController {
 
         return "MyOrders";
     }
+
+    public record ReviewPreview(String reviewerName, String dateText, int rating, String content) {}
+
+    public static class BestSellerItem {
+        private final int id;
+        private final String title;
+        private final String author;
+        private final double price;
+        private final int quantity;
+        private final String description;
+        private final String imageUrl;
+        private final Integer categoryId;
+        private final String categoryName;
+        private final int soldCount;
+        private final double avgRating;
+        private final int reviewCount;
+        private final List<ReviewPreview> reviews;
+
+        public BestSellerItem(Books book, int soldCount, double avgRating, int reviewCount, List<ReviewPreview> reviews) {
+            this.id = book.getId();
+            this.title = book.getTitle() != null ? book.getTitle() : "";
+            this.author = book.getAuthor() != null && !book.getAuthor().isBlank() ? book.getAuthor() : "Chưa rõ tác giả";
+            this.price = book.getPrice();
+            this.quantity = book.getQuantity();
+            this.description = book.getDescription() != null && !book.getDescription().isBlank()
+                    ? book.getDescription()
+                    : "Cuốn sách đang cập nhật mô tả nội dung chi tiết...";
+            this.imageUrl = book.getImageUrl() != null ? book.getImageUrl() : "";
+            this.categoryId = book.getCategories() != null ? book.getCategories().getId() : null;
+            this.categoryName = book.getCategories() != null ? book.getCategories().getName() : "Khác";
+            this.soldCount = soldCount;
+            this.avgRating = avgRating;
+            this.reviewCount = reviewCount;
+            this.reviews = reviews != null ? reviews : Collections.emptyList();
+        }
+
+        public int getId() { return id; }
+        public String getTitle() { return title; }
+        public String getAuthor() { return author; }
+        public double getPrice() { return price; }
+        public int getQuantity() { return quantity; }
+        public String getDescription() { return description; }
+        public String getImageUrl() { return imageUrl; }
+        public Integer getCategoryId() { return categoryId; }
+        public String getCategoryName() { return categoryName; }
+        public int getSoldCount() { return soldCount; }
+        public double getAvgRating() { return avgRating; }
+        public int getReviewCount() { return reviewCount; }
+        public List<ReviewPreview> getReviews() { return reviews; }
+    }
+
+    private List<BestSellerItem> buildBestSellers() {
+        Map<Integer, Integer> soldMap = new HashMap<>();
+        if (ordersRepository != null) {
+            for (Orders order : ordersRepository.findAll()) {
+                String status = order.getStatus() != null ? order.getStatus().trim() : "";
+                if ("CANCELLED".equalsIgnoreCase(status) || "Đã hủy".equalsIgnoreCase(status)) {
+                    continue;
+                }
+                if (order.getOrderDetails() != null) {
+                    for (OrderDetails detail : order.getOrderDetails()) {
+                        if (detail.getBook() != null) {
+                            soldMap.merge(detail.getBook().getId(), detail.getQuantity(), Integer::sum);
+                        }
+                    }
+                }
+            }
+        }
+
+        Map<Integer, List<ForumPost>> reviewMap = new HashMap<>();
+        if (forumPostRepository != null) {
+            for (ForumPost post : forumPostRepository.findByBookIsNotNullAndRatingIsNotNullOrderByCreatedAtDesc()) {
+                if (post.getBook() != null) {
+                    reviewMap.computeIfAbsent(post.getBook().getId(), k -> new ArrayList<>()).add(post);
+                }
+            }
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        List<Books> allBooks = booksService.searchAndFilter(null, null);
+
+        return allBooks.stream()
+                .map(book -> {
+                    List<ForumPost> postReviews = reviewMap.getOrDefault(book.getId(), Collections.emptyList());
+                    double avg = postReviews.stream()
+                            .filter(r -> r.getRating() != null)
+                            .mapToInt(ForumPost::getRating)
+                            .average()
+                            .orElse(0.0);
+                    double roundedAvg = Math.round(avg * 10.0) / 10.0;
+                    List<ReviewPreview> previews = postReviews.stream()
+                            .limit(4)
+                            .map(r -> new ReviewPreview(
+                                    r.getUser() != null && r.getUser().getFullName() != null ? r.getUser().getFullName() : "Độc giả",
+                                    r.getCreatedAt() != null ? r.getCreatedAt().format(fmt) : "",
+                                    r.getRating() != null ? r.getRating() : 5,
+                                    r.getContent() != null ? r.getContent() : ""
+                            ))
+                            .toList();
+                    return new BestSellerItem(book, soldMap.getOrDefault(book.getId(), 0), roundedAvg, postReviews.size(), previews);
+                })
+                .sorted(Comparator.comparingInt(BestSellerItem::getSoldCount).reversed()
+                        .thenComparing(Comparator.comparingDouble(BestSellerItem::getAvgRating).reversed())
+                        .thenComparing(Comparator.comparingInt(BestSellerItem::getId).reversed()))
+                .toList();
+    }
+
 }
