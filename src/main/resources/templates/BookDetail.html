@@ -34,8 +34,8 @@
             place-items: center;
             padding: clamp(1.5rem, 4vw, 3rem);
             background:
-                repeating-radial-gradient(circle at center, transparent 0 34px, rgba(245, 217, 142, .09) 35px 36px, transparent 37px 54px),
-                radial-gradient(ellipse at 45% 30%, var(--detail-jade), var(--detail-ink));
+                    repeating-radial-gradient(circle at center, transparent 0 34px, rgba(245, 217, 142, .09) 35px 36px, transparent 37px 54px),
+                    radial-gradient(ellipse at 45% 30%, var(--detail-jade), var(--detail-ink));
             border: 1px solid var(--detail-ornament);
             border-radius: .375rem;
         }
@@ -228,9 +228,27 @@
                     <strong class="text-body ms-1" th:text="${book.author != null ? book.author : 'Chưa rõ'}">Tác giả</strong>
                 </p>
 
-                <div class="detail-price-panel d-flex flex-wrap align-items-center gap-2 gap-lg-3 px-3 py-2 mb-4">
-                    <span class="fs-3 fw-bold text-danger"
-                          th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
+                <div class="detail-price-panel d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3 px-3 py-2 mb-4"
+                     th:with="price=${productPrices[book.id]}">
+                    <div>
+                        <div th:if="${price.discountPercent > 0}">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fs-3 fw-bold text-danger" data-offer-price
+                                      th:text="${#strings.replace(#numbers.formatDecimal(price.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">112.500 đ</span>
+                                <span class="badge" th:classappend="${currentRealm.badgeClass}"
+                                      th:text="|Ưu đãi ${price.realmName} −${price.discountPercent}%|">Ưu đãi −25%</span>
+                            </div>
+                            <p class="small text-body-secondary mt-1 mb-0">Giá gốc
+                                <s data-original-price th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">150.000 đ</s>
+                            </p>
+                            <p class="small text-body-secondary mt-1 mb-0">
+                                Giá ưu đãi là ước tính cho một cuốn. Khi đặt hàng, ưu đãi được tính trên tổng tiền sách.
+                            </p>
+                        </div>
+                        <span th:unless="${price.discountPercent > 0}" class="fs-3 fw-bold text-danger" data-original-price
+                              th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">150.000 đ</span>
+                    </div>
+
                     <span class="detail-stock" th:if="${book.quantity > 0}">
                         <i class="bi bi-check2 me-1" aria-hidden="true"></i>
                         Còn <span th:text="${book.quantity}">50</span> cuốn
@@ -266,6 +284,92 @@
         </div>
     </article>
 
+    <!-- Khu vực Đánh giá sản phẩm (đồng bộ trực tiếp với Best Sellers & Diễn đàn) -->
+    <section id="book-reviews" class="mt-4 mt-lg-5" aria-labelledby="reviews-heading">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 id="reviews-heading" class="detail-section-heading h4 xian-serif-title fw-bold mb-0 flex-grow-1">
+                <i class="bi bi-star-half text-warning" aria-hidden="true"></i> Đánh giá sản phẩm
+            </h2>
+            <a th:href="@{/forum(tab='reviews')}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-chat-dots me-1"></i>Xem trên Diễn đàn
+            </a>
+        </div>
+
+        <div class="bg-body border rounded p-3 p-md-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-2 fw-bold text-danger"
+                          th:text="${reviewCount != null and reviewCount > 0 ? avgRating + '/5' : '0/5'}">5/5</span>
+                    <div>
+                        <div class="bs-review-stars fs-6 mb-0">
+                            <i th:each="s : ${#numbers.sequence(1, 5)}"
+                               class="bi"
+                               th:classappend="${reviewCount != null and reviewCount > 0 and s <= T(java.lang.Math).round(avgRating) ? ' bi-star-fill' : ' bi-star text-body-secondary opacity-50'}"></i>
+                        </div>
+                        <div class="small text-body-secondary"
+                             th:text="${(reviewCount != null ? reviewCount : 0) + ' đánh giá từ độc giả'}">0 đánh giá</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form viết đánh giá -->
+            <form th:if="${currentUser != null}" th:action="@{/shop/book/{id}/review(id=${book.id})}" method="post" class="mb-4 pb-3 border-bottom">
+                <div class="mb-2 d-flex align-items-center gap-3">
+                    <span class="small fw-semibold">Chọn số sao:</span>
+                    <div class="star-picker">
+                        <input type="radio" id="star5" name="rating" value="5" checked><label for="star5" title="5 sao"><i class="bi bi-star-fill"></i></label>
+                        <input type="radio" id="star4" name="rating" value="4"><label for="star4" title="4 sao"><i class="bi bi-star-fill"></i></label>
+                        <input type="radio" id="star3" name="rating" value="3"><label for="star3" title="3 sao"><i class="bi bi-star-fill"></i></label>
+                        <input type="radio" id="star2" name="rating" value="2"><label for="star2" title="2 sao"><i class="bi bi-star-fill"></i></label>
+                        <input type="radio" id="star1" name="rating" value="1"><label for="star1" title="1 sao"><i class="bi bi-star-fill"></i></label>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <textarea name="content" rows="3" maxlength="2000" class="form-control"
+                              placeholder="Chia sẻ cảm nhận của bạn về nội dung, bản dịch hoặc chất lượng cuốn sách này..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-dark btn-sm">
+                    <i class="bi bi-send me-1"></i> Gửi đánh giá
+                </button>
+            </form>
+
+            <div th:if="${currentUser == null}" class="alert alert-secondary d-flex justify-content-between align-items-center mb-4">
+                <span><i class="bi bi-info-circle me-2"></i>Đăng nhập để chấm sao và viết đánh giá cho cuốn sách này.</span>
+                <a th:href="@{/login}" class="btn btn-dark btn-sm">Đăng nhập</a>
+            </div>
+
+            <!-- Danh sách đánh giá -->
+            <div th:if="${bookReviews == null or bookReviews.empty}" class="text-center text-body-secondary py-3 small">
+                Chưa có đánh giá nào. Hãy là độc giả đầu tiên chia sẻ cảm nhận!
+            </div>
+
+            <div th:each="rev : ${bookReviews}"
+                 th:with="revRealm=${rev.user != null ? reviewRealmMap[rev.user.id] : null}"
+                 class="bs-review-row">
+                <div>
+                    <div class="fw-semibold small"
+                         th:classappend="${revRealm != null ? revRealm.nameClass : ''}"
+                         th:text="${rev.user != null ? rev.user.fullName : 'Độc giả'}">Độc giả</div>
+                    <span th:if="${revRealm != null}"
+                          class="badge mt-1"
+                          style="font-size: 0.68rem;"
+                          th:classappend="${revRealm.badgeClass}"
+                          th:text="${revRealm.name}">Cảnh giới</span>
+                    <div class="small text-body-secondary mt-1"
+                         th:text="${#temporals.format(rev.createdAt, 'dd/MM/yyyy')}">05/12/2026</div>
+                </div>
+                <div>
+                    <div class="bs-review-stars">
+                        <i th:each="s : ${#numbers.sequence(1, 5)}"
+                           class="bi"
+                           th:classappend="${rev.rating != null and s <= rev.rating ? ' bi-star-fill' : ' bi-star text-body-secondary opacity-50'}"></i>
+                    </div>
+                    <div class="bs-review-text" th:text="${rev.content}">Nội dung đánh giá</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section th:if="${not #lists.isEmpty(relatedBooks)}" class="mt-4 mt-lg-5" aria-labelledby="related-books">
         <h2 id="related-books" class="detail-section-heading h4 xian-serif-title fw-bold mb-3">
             <i class="bi bi-collection" aria-hidden="true"></i> Sách cùng thể loại
@@ -283,10 +387,24 @@
                             </span>
                         </div>
                     </div>
-                    <div class="card-body d-flex flex-column align-items-start p-2 p-sm-3">
+                    <div class="card-body d-flex flex-column align-items-start p-2 p-sm-3"
+                         th:with="price=${productPrices[rel.id]}">
                         <h3 class="related-title h6 card-title fw-bold mb-2" th:text="${rel.title}">Tiêu đề</h3>
-                        <p class="text-danger fw-semibold small mb-3"
-                           th:text="${#numbers.formatDecimal(rel.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</p>
+
+                        <div th:if="${price.discountPercent > 0}" class="mb-3">
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <span class="text-danger fw-bold small" data-offer-price
+                                      th:text="${#strings.replace(#numbers.formatDecimal(price.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">37.500 đ</span>
+                                <span class="badge" th:classappend="${currentRealm.badgeClass}"
+                                      th:text="'−' + ${price.discountPercent} + '%'">−25%</span>
+                            </div>
+                            <small class="text-body-secondary d-block">Giá gốc
+                                <s data-original-price th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">50.000 đ</s>
+                            </small>
+                        </div>
+                        <p th:unless="${price.discountPercent > 0}" class="text-danger fw-semibold small mb-3" data-original-price
+                           th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">50.000 đ</p>
+
                         <a th:href="@{/shop/book/{id}(id=${rel.id})}" th:aria-label="|Xem sách ${rel.title}|"
                            class="btn btn-outline-secondary btn-sm mt-auto">
                             Xem sách <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
@@ -304,5 +422,28 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/realm-effects.js}"></script>
+<script>
+    (function () {
+        const reviewForm = document.querySelector('#book-reviews form[action*="/review"]');
+        if (reviewForm) {
+            reviewForm.addEventListener('submit', function () {
+                const btn = reviewForm.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang gửi...';
+                }
+            });
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('reviewed') === '1') {
+            const reviewSection = document.getElementById('book-reviews');
+            if (reviewSection) {
+                reviewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            window.history.replaceState({}, '', window.location.pathname + '#book-reviews');
+        }
+    })();
+</script>
 </body>
 </html>

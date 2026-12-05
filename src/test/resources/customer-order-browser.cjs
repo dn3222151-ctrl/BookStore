@@ -3,10 +3,10 @@ const { spawn } = require('node:child_process');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 
-const [chrome, temp, port, bookId, username] = process.argv.slice(2);
+const [chrome, temp, port, bookId, username, relatedId] = process.argv.slice(2);
 const base = 'http://127.0.0.1:' + port;
 const profile = path.join(temp, 'profile');
-const browser = spawn(chrome, ['--headless', '--no-first-run', '--disable-background-networking',
+const browser = spawn(chrome, ['--headless', '--window-size=1280,900', '--no-first-run', '--disable-background-networking',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
 let socket;
 let seq = 0;
@@ -79,6 +79,10 @@ async function test() {
     });
     await cdp('Network.enable');
     await cdp('Network.setBlockedURLs', { urls: ['https://*', 'http://cdn.*'] });
+    if (relatedId) {
+        await testCatalogDiscount();
+        return;
+    }
     await cdp('Page.navigate', { url: base + '/shop/book/' + bookId });
     await page('/shop/book/', '#book-quantity');
     await evaluate('const quantity = document.querySelector("#book-quantity");'
@@ -135,6 +139,88 @@ async function test() {
     assert.equal(await evaluate('!!document.querySelector("#orderStatus")'), false);
     assert.match(await evaluate('document.body.innerText'), /980[.,]000/);
     console.log('Chrome E2E: register, failed login, checkout, light/dark modal, cancel, historical detail verified');
+}
+
+async function testCatalogDiscount() {
+    await cdp('Page.navigate', { url: base + '/login' });
+    await page('/login', '#username');
+    await fill({ username, password: 'temporary_qa_password' });
+    await click('form button[type=submit]');
+    const cardSelector = '.card:has(a[href="/shop/book/' + bookId + '"])';
+    const card = 'document.querySelector(' + JSON.stringify(cardSelector) + ')';
+    await page('/shop', cardSelector + ' [data-offer-price]');
+    assert.equal(await evaluate(card + '.querySelector("[data-original-price]").textContent'), '245.000 đ');
+    assert.equal(await evaluate(card + '.querySelector("[data-offer-price]").textContent'), '183.750 đ');
+    assert.equal(await evaluate(card + '.querySelector("[data-offer-percent]").textContent'), '−25%');
+    assert.match(await evaluate('document.body.textContent'), /ước tính cho một cuốn/);
+    await until(() => evaluate('!!document.querySelector("#xuyenKhongOverlay[open]")'), 'shop intro');
+    await click('#xkSkipBtn');
+    await until(() => evaluate('!document.querySelector("#xuyenKhongOverlay")'), 'intro dismissed');
+    await until(() => evaluate('!!document.querySelector("#cursorDragonCanvas")'), 'guardian canvas');
+    await click('#dragonDockToggleBtn');
+    assert.equal(await evaluate('!!document.querySelector("#cursorDragonCanvas")'), false);
+    await click('#dragonDockToggleBtn');
+    assert.equal(await evaluate('!!document.querySelector("#cursorDragonCanvas")'), true);
+
+    await evaluate('showBreakthroughModal("Kim Đan", "Kiểm thử", "Ưu đãi", "Kiểm tra đột phá", 3)');
+    await until(() => evaluate('!!document.querySelector("#btOverlay[open]")'), 'breakthrough dialog');
+    assert.match(await evaluate('document.querySelector("#breakthrough-heading").textContent'), /Kiểm tra đột phá/);
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until(() => evaluate('!document.querySelector("#btOverlay")'), 'breakthrough dismissed with Escape');
+
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await evaluate('sessionStorage.clear()');
+    await cdp('Page.navigate', { url: base + '/shop?categoryId=0' });
+    await page('/shop', '[data-offer-price]');
+    await until(() => evaluate('location.search === "?categoryId=0" && document.readyState === "complete"'), 'reduced motion reload');
+    assert.equal(await evaluate('!!document.querySelector("#xuyenKhongOverlay, #cursorDragonCanvas")'), false);
+    await click('[data-theme-toggle]');
+    assert.equal(await evaluate('document.documentElement.dataset.bsTheme'), 'dark');
+    assert.equal(await evaluate(card + '.querySelector("[data-offer-price]").textContent'), '183.750 đ');
+    await cdp('Page.navigate', { url: base + '/shop/book/' + bookId });
+    await page('/shop/book/', '.detail-price-panel [data-offer-price]');
+    assert.equal(await evaluate('document.querySelector(".detail-price-panel [data-offer-price]").textContent'), '183.750 đ');
+    assert.equal(await evaluate('document.querySelector(".detail-price-panel [data-original-price]").textContent'), '245.000 đ');
+    const relatedSelector = '.card:has(a[href="/shop/book/' + relatedId + '"])';
+    const related = 'document.querySelector(' + JSON.stringify(relatedSelector) + ')';
+    await page('/shop/book/', relatedSelector + ' [data-offer-price]');
+    assert.equal(await evaluate(related + '.querySelector("[data-offer-price]").textContent'), '7,20 đ');
+    assert.equal(await evaluate(related + '.querySelector("[data-original-price]").textContent'), '9,20 đ');
+
+    await evaluate('document.querySelector("#book-quantity").form.requestSubmit()');
+    await page('/shop/cart', '[data-cart-total]');
+    await expectCartTotal('183.750 đ');
+    await click('[data-cart-step="1"]');
+    await expectCartTotal('367.500 đ');
+    await click('[data-cart-step="-1"]');
+    await expectCartTotal('183.750 đ');
+    assert.equal(await evaluate('document.querySelector("[data-unit-price]").textContent'), '245.000 đ');
+    assert.equal(await evaluate('document.querySelectorAll("[data-cart-total]").length'), 1);
+
+    // Let the server update the session before simulating a lost response.
+    await evaluate('const originalFetch = window.fetch; window.fetch = async (...args) => {'
+        + 'await originalFetch(...args); throw new TypeError("Simulated lost cart response"); };');
+    await click('[data-cart-step="1"]');
+    await until(() => evaluate('!document.querySelector("[data-cart-reload]").hidden'), 'cart recovery link');
+    assert.equal(await evaluate('document.querySelector("[data-cart-checkout]").disabled'), true);
+    await click('[data-cart-reload]');
+    await expectCartTotal('367.500 đ');
+    await click('[data-cart-step="-1"]');
+    await expectCartTotal('183.750 đ');
+    await click('[data-cart-checkout]');
+    await page('/shop/checkout', '#checkoutForm');
+    assert.match(await evaluate('document.body.innerText'), /183\.750/);
+    await fill({ fullName: 'Khách Kiểm Thử', phone: '0912345678', address: 'Địa chỉ kiểm thử' });
+    await click('button[form=checkoutForm]');
+    await page('/shop/order-success/', 'a[href$="/shop/my-orders"]');
+    assert.match(await evaluate('document.body.innerText'), /183\.750/);
+    console.log('Chrome pricing E2E: catalog, decimal related title, AJAX loss and recovery, exact checkout, theme, intro, realm modal, guardian and reduced motion verified');
+}
+
+async function expectCartTotal(amount) {
+    await until(() => evaluate('document.querySelector("[data-cart-total]")?.textContent === ' + JSON.stringify(amount)
+        + ' && !document.querySelector("[data-cart-checkout]").disabled'), 'cart total ' + amount);
 }
 
 test().catch(async error => {

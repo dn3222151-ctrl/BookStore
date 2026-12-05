@@ -51,7 +51,8 @@
 
     <!-- Giỏ hàng có sản phẩm -->
     <div th:if="${not cartItems.empty}" class="row g-4" id="cart-editor"
-         th:data-endpoint="@{/shop/cart/quantity}" th:data-checkout-allowed="${cartCheckoutAllowed}">
+         th:data-endpoint="@{/shop/cart/quantity}"
+         th:data-checkout-allowed="${cartCheckoutAllowed}">
         <section class="col-lg-8" aria-label="Sách trong giỏ">
             <article th:each="item : ${cartItems}" class="card mb-3" th:data-book-id="${item.bookId}"
                      th:data-stock="${item.stock}" th:data-confirmed="${item.quantity}">
@@ -66,7 +67,11 @@
                             <a th:if="${item.book != null}" th:href="@{/shop/book/{id}(id=${item.bookId})}" class="fw-semibold text-body" th:text="${item.book.title}">Tên sách</a>
                             <span th:if="${item.book == null}" class="fw-semibold">Sách không còn tồn tại</span>
                             <div th:if="${item.book != null}" class="small text-body-secondary" th:text="${item.book.author}">Tác giả</div>
-                            <div th:if="${item.book != null}" class="small text-body-secondary">Đơn giá <span data-unit-price th:text="${#strings.replace(#numbers.formatDecimal(item.book.price, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span></div>
+                            <div th:if="${item.book != null}" class="small text-body-secondary d-flex flex-wrap align-items-center gap-1 mt-1">
+                                <span>Đơn giá gốc</span>
+                                <span data-unit-price
+                                      th:text="${#strings.replace(#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span>
+                            </div>
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 border-top pt-3">
@@ -85,9 +90,10 @@
                             <noscript><button type="submit" class="btn btn-outline-secondary btn-sm mt-2">Cập nhật</button></noscript>
                         </form>
                         <div class="ms-auto text-end">
-                            <div class="small text-body-secondary">Thành tiền</div>
+                            <div class="small text-body-secondary">Thành tiền trước ưu đãi</div>
                             <strong data-line-total th:text="${#strings.replace(#numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</strong>
                         </div>
+
                         <a th:href="@{/shop/cart/remove/{id}(id=${item.bookId})}" class="btn btn-outline-danger btn-sm"
                            aria-label="Xóa sách khỏi giỏ">Xóa</a>
                     </div>
@@ -114,10 +120,11 @@
                     <strong data-cart-realm th:text="${quote.realmName}">Phàm Nhân</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
-                    <span class="text-body-secondary">Ưu đãi (<span data-cart-percent th:text="${quote.discountPercent}">0</span>%)</span>
+                    <span class="text-body-secondary"><i class="bi bi-stars me-1" aria-hidden="true"></i>Ưu đãi (<span data-cart-percent th:text="${quote.discountPercent}">0</span>%)</span>
                     <strong data-cart-discount class="text-success"
                             th:text="(${quote.discountAmount.signum() > 0} ? '−' : '') + ${#strings.replace(#numbers.formatDecimal(quote.discountAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">0 đ</strong>
                 </div>
+
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-body-secondary">Phí vận chuyển</span>
                     <span class="fw-semibold" data-cart-shipping

@@ -11,6 +11,41 @@
     <style>
         body { font-size: 14px; }
         .post-content { white-space: pre-line; overflow-wrap: anywhere; }
+        .forum-book-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-tertiary-bg);
+            margin-bottom: 12px;
+        }
+        .forum-book-thumb {
+            width: 44px;
+            height: 60px;
+            border-radius: 4px;
+            background: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .forum-book-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .forum-book-thumb img + .forum-book-fallback {
+            display: none;
+        }
+        .forum-stars {
+            color: #f59e0b;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
     </style>
 </head>
 <body class="bg-body-tertiary">
@@ -33,10 +68,10 @@
 
 <div class="container py-4" style="max-width: 860px;">
     <div class="xian-banner rounded p-3 p-sm-4 mb-4">
-<span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
-<span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
-<span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
-<span class="xian-corner xian-corner-br" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-tl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-tr" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-bl" aria-hidden="true"></span>
+        <span class="xian-corner xian-corner-br" aria-hidden="true"></span>
         <h1 class="h4 xian-serif-title fw-semibold mb-1"><i class="bi bi-chat-dots me-2"></i>Diễn đàn Độc giả</h1>
         <p class="text-body-secondary mb-0">Nơi giao lưu, review sách và chia sẻ câu chuyện cùng cộng đồng BookStore.</p>
     </div>
@@ -51,20 +86,46 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
 
-    <!-- Form đăng bài -->
+    <!-- Form đăng bài (Thảo luận chung hoặc Review sách kèm chấm sao) -->
     <div th:if="${currentUser != null}" class="card mb-4">
         <div class="card-body">
-            <h6 class="fw-semibold mb-3">Tạo chủ đề thảo luận mới</h6>
+            <h6 class="fw-semibold mb-3">Tạo bài viết hoặc đánh giá sách mới</h6>
             <form th:action="@{/forum/post}" method="post">
+                <div class="row g-2 mb-2 align-items-end" th:if="${allBooks != null and !allBooks.empty}">
+                    <div class="col-sm-7">
+                        <label for="forumBookSelect" class="form-label small">Loại bài viết / Gắn sách (tùy chọn)</label>
+                        <select id="forumBookSelect" name="bookId" class="form-select form-select-sm">
+                            <option value="">-- Thảo luận chung (không gắn sách) --</option>
+                            <option th:each="b : ${allBooks}"
+                                    th:value="${b.id}"
+                                    th:text="'Đánh giá sách: ' + ${b.title}"
+                                    th:selected="${postBookId != null and postBookId == b.id}"></option>
+                        </select>
+                        <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['bookId'] != null}" th:text="${postErrors['bookId']}"></div>
+                    </div>
+                    <div class="col-sm-5" id="forumRatingBox"
+                         th:style="${postBookId != null and postBookId > 0 ? '' : 'display: none;'}">
+                        <label for="forumRatingSelect" class="form-label small">Đánh giá số sao</label>
+                        <select id="forumRatingSelect" name="rating" class="form-select form-select-sm">
+                            <option value="5" th:selected="${postRating == null or postRating == 5}">★★★★★ (5 sao - Tuyệt vời)</option>
+                            <option value="4" th:selected="${postRating == 4}">★★★★☆ (4 sao - Rất hay)</option>
+                            <option value="3" th:selected="${postRating == 3}">★★★☆☆ (3 sao - Khá ổn)</option>
+                            <option value="2" th:selected="${postRating == 2}">★★☆☆☆ (2 sao - Tạm được)</option>
+                            <option value="1" th:selected="${postRating == 1}">★☆☆☆☆ (1 sao - Chưa hài lòng)</option>
+                        </select>
+                        <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['rating'] != null}" th:text="${postErrors['rating']}"></div>
+                    </div>
+                </div>
+
                 <div class="mb-2">
                     <label for="forumTitle" class="form-label small">Tiêu đề</label>
                     <input id="forumTitle" type="text" name="title" class="form-control form-control-sm" placeholder="Tiêu đề bài viết..." required maxlength="255" pattern=".*\S.*" th:value="${postTitle}">
-                            <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['title'] != null}" th:text="${postErrors['title']}"></div>
+                    <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['title'] != null}" th:text="${postErrors['title']}"></div>
                 </div>
                 <div class="mb-3">
                     <label for="forumContent" class="form-label small">Nội dung</label>
-                    <textarea id="forumContent" name="content" rows="3" class="form-control form-control-sm" placeholder="Chia sẻ cảm nhận hoặc câu chuyện của bạn..." required maxlength="10000" th:text="${postContent}"></textarea>
-                            <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['content'] != null}" th:text="${postErrors['content']}"></div>
+                    <textarea id="forumContent" name="content" rows="3" class="form-control form-control-sm" placeholder="Chia sẻ cảm nhận về cuốn sách hoặc câu chuyện của bạn..." required maxlength="10000" th:text="${postContent}"></textarea>
+                    <div class="invalid-feedback d-block" th:if="${postErrors != null and postErrors['content'] != null}" th:text="${postErrors['content']}"></div>
                 </div>
                 <button type="submit" class="btn btn-dark btn-sm">
                     <i class="bi bi-send me-1"></i> Đăng bài
@@ -75,14 +136,41 @@
 
     <!-- Thông báo cho khách chưa đăng nhập -->
     <div th:if="${currentUser == null}" class="alert alert-secondary d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
-        <span><i class="bi bi-info-circle me-2"></i>Đăng nhập tài khoản để đăng bài và bình luận cùng mọi người.</span>
+        <span><i class="bi bi-info-circle me-2"></i>Đăng nhập tài khoản để đăng bài, đánh giá sách và bình luận cùng mọi người.</span>
         <a th:href="@{/login}" class="btn btn-dark btn-sm">Đăng nhập ngay</a>
     </div>
+
+    <!-- Thanh chuyển tab lọc bài viết -->
+    <ul class="nav nav-pills gap-2 mb-3" role="tablist" aria-label="Phân loại bài viết diễn đàn">
+        <li class="nav-item">
+            <a class="nav-link py-1 px-3 small"
+               th:classappend="${activeTab == null or activeTab == 'all' ? 'active bg-dark text-white' : 'text-body bg-body border'}"
+               th:href="@{/forum(tab='all')}">
+                <i class="bi bi-grid me-1" aria-hidden="true"></i>Tất cả
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link py-1 px-3 small"
+               th:classappend="${activeTab == 'reviews' ? 'active bg-dark text-white' : 'text-body bg-body border'}"
+               th:href="@{/forum(tab='reviews')}">
+                <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>Đánh giá sách
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link py-1 px-3 small"
+               th:classappend="${activeTab == 'general' ? 'active bg-dark text-white' : 'text-body bg-body border'}"
+               th:href="@{/forum(tab='general')}">
+                <i class="bi bi-chat-left-dots me-1" aria-hidden="true"></i>Thảo luận chung
+            </a>
+        </li>
+    </ul>
 
     <!-- Danh sách bài viết (khung & tên đổi theo cảnh giới) -->
     <div th:if="${posts.empty}" class="text-center py-5 bg-body border rounded text-body-secondary">
         <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
-        Chưa có bài thảo luận nào. Hãy là người đầu tiên mở lời!
+        <span th:if="${activeTab == 'reviews'}">Chưa có bài đánh giá sách nào. Hãy chọn một cuốn sách và chia sẻ cảm nhận đầu tiên!</span>
+        <span th:if="${activeTab == 'general'}">Chưa có bài thảo luận chung nào. Hãy là người đầu tiên mở lời!</span>
+        <span th:if="${activeTab == null or activeTab == 'all'}">Chưa có bài viết nào. Hãy là người đầu tiên mở lời!</span>
     </div>
 
     <div th:each="post : ${posts}"
@@ -94,6 +182,7 @@
                 <div>
                     <h6 class="fw-semibold mb-1">
                         <i th:if="${postRealm != null and postRealm.highRealm}" class="bi bi-stars text-warning me-1" title="Bài viết của cao thủ cảnh giới cao"></i>
+                        <span th:if="${post.book != null}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle me-1" style="font-size: 0.7rem;">Review sách</span>
                         <span th:text="${post.title}">Tiêu đề</span>
                     </h6>
                     <small class="text-body-secondary">
@@ -103,18 +192,48 @@
                               class="badge ms-1"
                               th:classappend="${postRealm.badgeClass}"
                               th:text="${postRealm.name}">Phàm Nhân</span>
-                        <span th:if="${'ADMIN'.equalsIgnoreCase(post.user.role)}" class="badge bg-danger ms-1">ADMIN</span>
+                        <span th:if="${post.user.role != null and 'ADMIN'.equalsIgnoreCase(#strings.trim(post.user.role))}" class="badge bg-danger ms-1">ADMIN</span>
                         ·
                         <span th:text="${#temporals.format(post.createdAt, 'dd/MM/yyyy HH:mm')}">Thời gian</span>
                     </small>
                 </div>
-                <form th:if="${currentUser != null and (currentUser.id == post.user.id or 'ADMIN'.equalsIgnoreCase(currentUser.role))}"
+                <form th:if="${currentUser != null and (currentUser.id == post.user.id or (currentUser.role != null and 'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role))))}"
                       th:action="@{/forum/post/delete/{id}(id=${post.id})}" method="post"
                       onsubmit="return confirm('Xóa bài viết này?');">
-                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Xóa bài">
+                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Xóa bài" aria-label="Xóa bài viết">
                         <i class="bi bi-trash"></i>
                     </button>
                 </form>
+            </div>
+
+            <!-- Thẻ sách đính kèm (nếu là bài đánh giá sách) -->
+            <div th:if="${post.book != null}" class="forum-book-card">
+                <a th:href="@{/shop/book/{id}(id=${post.book.id})}" class="forum-book-thumb text-decoration-none">
+                    <img th:if="${post.book.imageUrl != null and !post.book.imageUrl.isEmpty() and (#strings.startsWith(post.book.imageUrl, 'https://') or #strings.startsWith(post.book.imageUrl, 'http://') or #strings.startsWith(post.book.imageUrl, '/'))}"
+                         th:src="@{${post.book.imageUrl}}"
+                         th:alt="${post.book.title}"
+                         loading="lazy"
+                         referrerpolicy="no-referrer"
+                         onerror="this.remove()">
+                    <i class="bi bi-journal-bookmark text-body-secondary forum-book-fallback" aria-hidden="true"></i>
+                </a>
+                <div class="min-w-0 flex-grow-1">
+                    <a th:href="@{/shop/book/{id}(id=${post.book.id})}"
+                       class="fw-semibold text-body text-decoration-none d-block text-truncate"
+                       th:text="${post.book.title}">Tên sách</a>
+                    <div class="small text-body-secondary text-truncate"
+                         th:if="${post.book.author != null and !post.book.author.isEmpty()}"
+                         th:text="'Tác giả: ' + ${post.book.author}">Tác giả</div>
+                    <div th:if="${post.rating != null}" class="forum-stars mt-1" th:aria-label="|Đánh giá ${post.rating} trên 5 sao|">
+                        <i th:each="s : ${#numbers.sequence(1, 5)}"
+                           class="bi"
+                           th:classappend="${s <= post.rating ? ' bi-star-fill' : ' bi-star text-body-secondary opacity-50'}"></i>
+                        <span class="small text-body-secondary ms-1 fw-semibold" th:text="${post.rating} + '/5'">5/5</span>
+                    </div>
+                </div>
+                <a th:href="@{/shop/book/{id}(id=${post.book.id})}" class="btn btn-outline-secondary btn-sm text-nowrap">
+                    Xem sách
+                </a>
             </div>
 
             <p class="post-content mb-3" th:text="${post.content}">Nội dung bài viết</p>
@@ -135,7 +254,7 @@
                                   class="badge ms-1"
                                   th:classappend="${cmtRealm.badgeClass}"
                                   th:text="${cmtRealm.name}">Phàm Nhân</span>
-                            <span th:if="${'ADMIN'.equalsIgnoreCase(cmt.user.role)}" class="badge bg-danger ms-1">ADMIN</span>
+                            <span th:if="${cmt.user.role != null and 'ADMIN'.equalsIgnoreCase(#strings.trim(cmt.user.role))}" class="badge bg-danger ms-1">ADMIN</span>
                         </span>
                         <span class="text-body-secondary" th:text="${#temporals.format(cmt.createdAt, 'dd/MM HH:mm')}">Giờ</span>
                     </div>
@@ -155,5 +274,35 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const bookSelect = document.getElementById('forumBookSelect');
+        const ratingBox = document.getElementById('forumRatingBox');
+        const titleInput = document.getElementById('forumTitle');
+        if (!bookSelect || !ratingBox) return;
+
+        const syncRatingVisibility = () => {
+            const hasBook = bookSelect.value && bookSelect.value.trim() !== '';
+            ratingBox.style.display = hasBook ? '' : 'none';
+            if (hasBook && titleInput && !titleInput.value.trim()) {
+                const selectedText = bookSelect.options[bookSelect.selectedIndex].text || '';
+                titleInput.value = selectedText.replace(/^Đánh giá sách:\s*/, 'Cảm nhận về ');
+            }
+        };
+
+        bookSelect.addEventListener('change', syncRatingVisibility);
+        syncRatingVisibility();
+    })();
+    const postForm = document.querySelector('form[action*="/forum/post"]');
+    if (postForm) {
+        postForm.addEventListener('submit', function () {
+            const btn = postForm.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang đăng...';
+            }
+        });
+    }
+</script>
 </body>
 </html>

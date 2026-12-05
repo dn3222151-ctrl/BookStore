@@ -2172,14 +2172,18 @@ function showBreakthroughModal(realmName, realmTitle, perks, customSubtitle, lev
         overlay.innerHTML = `
             <div class="breakthrough-ring"></div>
             <div class="breakthrough-card">
-                <div id="breakthrough-heading" class="breakthrough-heading"></div>
+                <div id="breakthrough-heading" class="breakthrough-heading">
+                    <i class="bi bi-stars me-1" aria-hidden="true"></i>
+                    <span></span>
+                    <i class="bi bi-stars ms-1" aria-hidden="true"></i>
+                </div>
                 <div class="breakthrough-realm my-2"></div>
                 <div class="mb-3"><span class="realm-title-tag"></span></div>
                 <p class="small text-light opacity-75 mb-4"></p>
                 <button type="button" class="btn btn-warning btn-sm fw-semibold px-4">Lĩnh Ngộ</button>
             </div>
         `;
-        overlay.querySelector('.breakthrough-heading').textContent = customSubtitle || 'Đột Phá Cảnh Giới Thành Công';
+        overlay.querySelector('#breakthrough-heading span').textContent = customSubtitle || 'Đột Phá Cảnh Giới Thành Công';
         overlay.querySelector('.breakthrough-realm').textContent = realmName;
         overlay.querySelector('.realm-title-tag').textContent = 'Danh hiệu: 「' + realmTitle + '」';
         overlay.querySelector('p').textContent = perks || '';

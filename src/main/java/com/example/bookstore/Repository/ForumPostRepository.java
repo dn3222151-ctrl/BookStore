@@ -9,4 +9,10 @@ import java.util.List;
 @Repository
 public interface ForumPostRepository extends JpaRepository<ForumPost, Integer> {
     List<ForumPost> findAllByOrderByCreatedAtDesc();
+
+    List<ForumPost> findByBookIdAndRatingIsNotNullOrderByCreatedAtDesc(int bookId);
+
+    List<ForumPost> findByBookIsNotNullAndRatingIsNotNullOrderByCreatedAtDesc();
+
+    List<ForumPost> findByBookIsNullOrderByCreatedAtDesc();
 }
