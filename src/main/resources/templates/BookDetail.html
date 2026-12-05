@@ -34,8 +34,8 @@
             place-items: center;
             padding: clamp(1.5rem, 4vw, 3rem);
             background:
-                repeating-radial-gradient(circle at center, transparent 0 34px, rgba(245, 217, 142, .09) 35px 36px, transparent 37px 54px),
-                radial-gradient(ellipse at 45% 30%, var(--detail-jade), var(--detail-ink));
+                    repeating-radial-gradient(circle at center, transparent 0 34px, rgba(245, 217, 142, .09) 35px 36px, transparent 37px 54px),
+                    radial-gradient(ellipse at 45% 30%, var(--detail-jade), var(--detail-ink));
             border: 1px solid var(--detail-ornament);
             border-radius: .375rem;
         }
@@ -228,9 +228,28 @@
                     <strong class="text-body ms-1" th:text="${book.author != null ? book.author : 'Chưa rõ'}">Tác giả</strong>
                 </p>
 
-                <div class="detail-price-panel d-flex flex-wrap align-items-center gap-2 gap-lg-3 px-3 py-2 mb-4">
-                    <span class="fs-3 fw-bold text-danger"
-                          th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
+                <div class="detail-price-panel d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3 px-3 py-2 mb-4">
+                    <div>
+                        <div th:if="${currentRealm != null and currentRealm.discountPercent > 0}">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fs-3 fw-bold text-danger"
+                                      th:text="${#numbers.formatDecimal(book.price * (100 - currentRealm.discountPercent) / 100.0, 0, 'COMMA', 0, 'POINT')} + ' đ'">112.500 đ</span>
+                                <span class="badge" th:classappend="${currentRealm.badgeClass}"
+                                      th:text="'Ưu đãi ' + ${currentRealm.name} + ' -' + ${currentRealm.discountPercent} + '%'">Ưu đãi -25%</span>
+                            </div>
+                            <div class="small text-body-secondary mt-1">
+                                Giá gốc:
+                                <span class="text-decoration-line-through me-2"
+                                      th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
+                                <span class="text-success fw-semibold"
+                                      th:text="'(Tiết kiệm ' + ${#numbers.formatDecimal(book.price * currentRealm.discountPercent / 100.0, 0, 'COMMA', 0, 'POINT')} + ' đ)'">(Tiết kiệm 37.500 đ)</span>
+                            </div>
+                        </div>
+                        <span th:unless="${currentRealm != null and currentRealm.discountPercent > 0}"
+                              class="fs-3 fw-bold text-danger"
+                              th:text="${#numbers.formatDecimal(book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">150.000 đ</span>
+                    </div>
+
                     <span class="detail-stock" th:if="${book.quantity > 0}">
                         <i class="bi bi-check2 me-1" aria-hidden="true"></i>
                         Còn <span th:text="${book.quantity}">50</span> cuốn
@@ -285,8 +304,22 @@
                     </div>
                     <div class="card-body d-flex flex-column align-items-start p-2 p-sm-3">
                         <h3 class="related-title h6 card-title fw-bold mb-2" th:text="${rel.title}">Tiêu đề</h3>
-                        <p class="text-danger fw-semibold small mb-3"
+
+                        <div th:if="${currentRealm != null and currentRealm.discountPercent > 0}" class="mb-3">
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <span class="text-danger fw-bold small"
+                                      th:text="${#numbers.formatDecimal(rel.price * (100 - currentRealm.discountPercent) / 100.0, 0, 'COMMA', 0, 'POINT')} + ' đ'">37.500 đ</span>
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                                      style="font-size: 0.68rem;"
+                                      th:text="'-' + ${currentRealm.discountPercent} + '%'">-25%</span>
+                            </div>
+                            <small class="text-body-secondary text-decoration-line-through d-block"
+                                   th:text="${#numbers.formatDecimal(rel.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</small>
+                        </div>
+                        <p th:unless="${currentRealm != null and currentRealm.discountPercent > 0}"
+                           class="text-danger fw-semibold small mb-3"
                            th:text="${#numbers.formatDecimal(rel.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</p>
+
                         <a th:href="@{/shop/book/{id}(id=${rel.id})}" th:aria-label="|Xem sách ${rel.title}|"
                            class="btn btn-outline-secondary btn-sm mt-auto">
                             Xem sách <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>

@@ -33,12 +33,12 @@ public class CultivationHelper {
             "bg-secondary",
             "bg-info text-dark",
             "bg-primary",
-            "bg-warning text-dark",
-            "bg-success",
-            "bg-danger",
-            "realm-badge-6", // Tím huyền bí (nổi bật trên cả nền sáng & tối)
-            "realm-badge-7", // Cam Hoàng Kim
-            "realm-badge-8"  // Đế Vương Bạch Kim - Hoàng Kim
+            "realm-badge-3", // Kim Đan: Hổ Phách Đậm
+            "realm-badge-4", // Nguyên Anh: Huyền Vũ (Ngọc Lục Bảo)
+            "realm-badge-5", // Hóa Thần: Cửu Vĩ Thiên Hồ (Hồng Đào)
+            "realm-badge-6", // Luyện Hư: Tử Lôi Kỳ Lân (Tử Lôi Tím)
+            "realm-badge-7", // Đại Thừa: Hỏa Phụng Hoàng (Đỏ Chu Sa - Cam Lửa)
+            "realm-badge-8"  // Độ Kiếp Phi Thăng: Kim Long Chí Tôn (Hoàng Kim Hổ Phách)
     };
 
     private static final String[] NAME_CLASSES = {
@@ -97,6 +97,23 @@ public class CultivationHelper {
             this.nameClass = nameClass;
             this.frameClass = frameClass;
         }
+
+        // Tính đơn giá sản phẩm sau khi trừ % ưu đãi cảnh giới
+        public double applyDiscount(double originalPrice) {
+            if (discountPercent <= 0 || originalPrice <= 0) {
+                return originalPrice;
+            }
+            return Math.max(0, Math.round(originalPrice * (100 - discountPercent) / 100.0));
+        }
+
+        // Tính số tiền được giảm của 1 sản phẩm
+        public double calculateDiscount(double originalPrice) {
+            if (discountPercent <= 0 || originalPrice <= 0) {
+                return 0;
+            }
+            return Math.max(0, originalPrice - applyDiscount(originalPrice));
+        }
+
     }
 
     public static List<String> getAllRealms() {

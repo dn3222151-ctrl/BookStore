@@ -79,6 +79,16 @@ public class ShopController {
         return !items.isEmpty() && items.stream().allMatch(CartItem::isAvailable);
     }
 
+    private CultivationHelper.RealmInfo resolveCurrentRealm(HttpSession session) {
+        User currentUser = (User) session.getAttribute("currentUser");
+        if (currentUser == null) {
+            return CultivationHelper.calculateRealm(0, 0, null);
+        }
+        User freshUser = userRepository.findById(currentUser.getId()).orElse(currentUser);
+        return CultivationHelper.calculateForUser(
+                freshUser, ordersService.getOrdersByUserId(freshUser.getId()));
+    }
+
     @GetMapping
     @Transactional(readOnly = true)
     public String shopCatalog(@RequestParam(value = "keyword", required = false) String keyword,
@@ -97,9 +107,7 @@ public class ShopController {
         User currentUser = (User) session.getAttribute("currentUser");
 
         if (currentUser != null) {
-            User freshUser = userRepository.findById(currentUser.getId()).orElse(currentUser);
-            model.addAttribute("currentRealm", CultivationHelper.calculateForUser(
-                    freshUser, ordersService.getOrdersByUserId(freshUser.getId())));
+            model.addAttribute("currentRealm", resolveCurrentRealm(session));
         }
 
         model.addAttribute("books", books);
@@ -113,6 +121,7 @@ public class ShopController {
     }
 
     @GetMapping("/book/{id}")
+    @Transactional
     public String bookDetail(@PathVariable("id") Integer id,
                              Model model,
                              HttpSession session) {
@@ -121,7 +130,7 @@ public class ShopController {
             return "redirect:/shop";
         }
 
-        // Lưu lịch sử xem nếu đã đăng nhập
+        // Lưu lịch sử xem và lấy cảnh giới nếu đã đăng nhập
         User currentUser = (User) session.getAttribute("currentUser");
         if (currentUser != null) {
             Optional<ViewHistory> existing = viewHistoryRepository.findByUserIdAndBookId(currentUser.getId(), book.getId());
@@ -130,6 +139,8 @@ public class ShopController {
             history.setBook(book);
             history.setViewedAt(LocalDateTime.now());
             viewHistoryRepository.save(history);
+
+            model.addAttribute("currentRealm", resolveCurrentRealm(session));
         }
 
         List<Books> relatedBooks = Collections.emptyList();
@@ -195,11 +206,21 @@ public class ShopController {
     }
 
     @GetMapping("/cart")
+    @Transactional(readOnly = true)
     public String viewCart(Model model, HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
             var items = cartItems(getCartFromSession(session));
+            double totalAmount = items.stream().mapToDouble(CartItem::getSubtotal).sum();
+            CultivationHelper.RealmInfo realm = resolveCurrentRealm(session);
+            double discountAmount = Math.round(totalAmount * realm.discountPercent / 100.0);
+            double finalAmount = Math.max(0, totalAmount - discountAmount);
+
             model.addAttribute("cartItems", items);
-            model.addAttribute("totalAmount", items.stream().mapToDouble(CartItem::getSubtotal).sum());
+            model.addAttribute("totalAmount", totalAmount);
+            model.addAttribute("currentRealm", realm);
+            model.addAttribute("realm", realm);
+            model.addAttribute("discountAmount", discountAmount);
+            model.addAttribute("finalAmount", finalAmount);
             model.addAttribute("cartCheckoutAllowed", canCheckout(items));
             model.addAttribute("cartCount", getCartItemCount(session));
             model.addAttribute("currentUser", session.getAttribute("currentUser"));
@@ -229,23 +250,44 @@ public class ShopController {
 
     @PostMapping("/cart/quantity")
     @ResponseBody
+    @Transactional(readOnly = true)
     public ResponseEntity<CartUpdate> updateCartQuantity(@RequestParam Integer bookId, @RequestParam int quantity,
                                                          HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
             Map<Integer, Integer> cart = getCartFromSession(session);
             String error = applyCartQuantity(cart, bookId, quantity);
             List<CartItem> items = cartItems(cart);
-            List<CartLine> lines = items.stream().map(item -> new CartLine(item.getBookId(), item.getQuantity(),
-                    item.getStock(), item.getBook() == null ? 0 : item.getBook().getPrice(), item.getSubtotal(), item.isAvailable())).toList();
-            CartUpdate result = new CartUpdate(lines, items.stream().mapToDouble(CartItem::getSubtotal).sum(),
-                    getCartItemCount(session), canCheckout(items), error);
+
+            CultivationHelper.RealmInfo realm = resolveCurrentRealm(session);
+            double totalAmount = items.stream().mapToDouble(CartItem::getSubtotal).sum();
+            double discountAmount = Math.round(totalAmount * realm.discountPercent / 100.0);
+            double finalAmount = Math.max(0, totalAmount - discountAmount);
+
+            List<CartLine> lines = items.stream().map(item -> new CartLine(
+                    item.getBookId(),
+                    item.getQuantity(),
+                    item.getStock(),
+                    item.getBook() == null ? 0 : item.getBook().getPrice(),
+                    item.getSubtotal(),
+                    item.isAvailable()
+            )).toList();
+
+            CartUpdate result = new CartUpdate(
+                    lines, totalAmount, getCartItemCount(session), canCheckout(items),
+                    error, realm.discountPercent, discountAmount, finalAmount
+            );
             return error == null ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
         }
     }
 
     public record CartLine(int bookId, int quantity, int stock, double unitPrice, double subtotal, boolean available) {}
 
-    public record CartUpdate(List<CartLine> items, double totalAmount, long cartCount, boolean checkoutAllowed, String error) {}
+    public record CartUpdate(List<CartLine> items, double totalAmount, long cartCount, boolean checkoutAllowed,
+                             String error, int discountPercent, double discountAmount, double finalAmount) {
+        public CartUpdate(List<CartLine> items, double totalAmount, long cartCount, boolean checkoutAllowed, String error) {
+            this(items, totalAmount, cartCount, checkoutAllowed, error, 0, 0, totalAmount);
+        }
+    }
 
     @GetMapping("/cart/remove/{bookId}")
     public String removeFromCart(@PathVariable("bookId") Integer bookId, HttpSession session) {
@@ -270,17 +312,14 @@ public class ShopController {
         double totalAmount = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
 
         User currentUser = (User) session.getAttribute("currentUser");
-        CultivationHelper.RealmInfo realm = (currentUser != null)
-                ? CultivationHelper.calculateForUser(
-                userRepository.findById(currentUser.getId()).orElse(currentUser),
-                ordersService.getOrdersByUserId(currentUser.getId()))
-                : CultivationHelper.calculateRealm(0, 0);
+        CultivationHelper.RealmInfo realm = resolveCurrentRealm(session);
 
         double discountAmount = Math.round(totalAmount * realm.discountPercent / 100.0);
         double finalAmount = Math.max(0, totalAmount - discountAmount);
 
         model.addAttribute("cartItems", cartItems);
         model.addAttribute("totalAmount", totalAmount);
+        model.addAttribute("currentRealm", realm);
         model.addAttribute("realm", realm);
         model.addAttribute("discountAmount", discountAmount);
         model.addAttribute("finalAmount", finalAmount);
