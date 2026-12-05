@@ -3,6 +3,14 @@ package com.example.bookstore;
 import com.example.bookstore.Controller.ShopController;
 import com.example.bookstore.Entity.Books;
 import com.example.bookstore.Service.BooksService;
+import com.example.bookstore.Service.CultivationHelper;
+import com.example.bookstore.Service.OrderPricing;
+import com.example.bookstore.Service.OrdersService;
+import com.example.bookstore.Service.OrderRejectedException;
+import com.example.bookstore.Entity.User;
+import com.example.bookstore.Repository.UserRepository;
+import java.math.BigDecimal;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
@@ -44,11 +52,12 @@ class CartQuantityTests {
         }
         var model = new ExtendedModelMap();
         controller.viewCart(model, session);
-        assertEquals(75_000d, model.get("totalAmount"));
+        assertMoney("75000", quote(model).subtotal());
     }
 
     @Test
     void invalidShippingStaysOnCheckoutAndDoesNotChangeCartOrStock() throws Exception {
+        signIn();
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
         mvc.perform(post("/shop/checkout").session(session)
                         .param("fullName", "123")
@@ -56,13 +65,13 @@ class CartQuantityTests {
                         .param("address", "Địa chỉ mẫu"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("Checkout"))
-                .andExpect(model().attributeHasFieldErrors("checkoutInput", "fullName", "phone"))
-                .andExpect(model().attribute("finalAmount", 75_000d));
+                .andExpect(model().attributeHasFieldErrors("checkoutInput", "fullName", "phone"));
         assertEquals(5, book.getQuantity());
     }
 
     @Test
     void rendersCartControlsAndCheckoutWithoutLosingTheme() throws Exception {
+        signIn();
         var servlet = new org.springframework.mock.web.MockServletContext();
         var request = new org.springframework.mock.web.MockHttpServletRequest(servlet, "GET", "/shop/cart");
         var exchange = org.thymeleaf.web.servlet.JakartaServletWebApplication.buildApplication(servlet)
@@ -88,22 +97,24 @@ class CartQuantityTests {
 
     @Test
     void updatesFromOneToFiveAndBackAndKeepsSessionOnReload() {
+        signIn();
         var increased = controller.updateCartQuantity(1, 5, session).getBody();
-        assertEquals(375_000, increased.totalAmount());
+        assertMoney("375000", increased.quote().subtotal());
         assertEquals(5, increased.cartCount());
-        assertEquals(375_000, increased.items().get(0).subtotal());
+        assertMoney("375000", increased.items().get(0).subtotal());
         var cart = new ExtendedModelMap();
         assertEquals("Cart", controller.viewCart(cart, session));
-        assertEquals(375_000d, cart.get("totalAmount"));
+        assertMoney("375000", quote(cart).subtotal());
         var checkout = new ExtendedModelMap();
         assertEquals("Checkout", controller.showCheckout(checkout, session));
-        assertEquals(375_000d, checkout.get("finalAmount"));
-        assertEquals(75_000, controller.updateCartQuantity(1, 1, session).getBody().totalAmount());
+        assertMoney("375000", quote(checkout).finalAmount());
+        assertMoney("75000", controller.updateCartQuantity(1, 1, session).getBody().quote().subtotal());
         assertEquals(5, book.getQuantity());
     }
 
     @Test
     void rejectsZeroNegativeOverstockAndStockChanges() {
+        signIn();
         for (int invalid : new int[]{0, -1, 6, Integer.MAX_VALUE}) {
             var response = controller.updateCartQuantity(1, invalid, session);
             assertEquals(400, response.getStatusCode().value());
@@ -115,5 +126,67 @@ class CartQuantityTests {
         controller.removeFromCart(1, session);
         assertEquals("redirect:/shop/cart", controller.showCheckout(new ExtendedModelMap(), session));
         assertEquals(0, book.getQuantity());
+    }
+
+    @Test
+    void realmQuoteUsesDatabaseAndRefreshesWhenCheckoutIsRejected() throws Exception {
+        book.setPrice(245_000);
+        var users = mock(UserRepository.class);
+        var orders = mock(OrdersService.class);
+        ReflectionTestUtils.setField(controller, "userRepository", users);
+        ReflectionTestUtils.setField(controller, "ordersService", orders);
+        var principal = new User();
+        principal.setId(7);
+        var fresh = new User();
+        fresh.setId(7);
+        fresh.setCustomRealm(CultivationHelper.REALMS[8]);
+        when(users.findById(7)).thenReturn(Optional.of(fresh));
+        session.setAttribute("currentUser", principal);
+
+        var cart = new ExtendedModelMap();
+        controller.viewCart(cart, session);
+        assertMoney("183750", quote(cart).finalAmount());
+        assertMoney("61250", quote(cart).discountAmount());
+        var two = controller.updateCartQuantity(1, 2, session).getBody().quote();
+        assertMoney("490000", two.subtotal());
+        assertMoney("122500", two.discountAmount());
+        assertMoney("367500", two.finalAmount());
+        assertMoney("183750", controller.updateCartQuantity(1, 1, session).getBody().quote().finalAmount());
+        var checkout = new ExtendedModelMap();
+        controller.showCheckout(checkout, session);
+        assertEquals(quote(cart), quote(checkout));
+
+        fresh.setCustomRealm(null);
+        when(orders.confirmOrder(eq(7), anyString(), anyMap(), eq(quote(checkout))))
+                .thenThrow(new OrderRejectedException("Ưu đãi đã thay đổi."));
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
+        var result = mvc.perform(post("/shop/checkout").session(session)
+                        .param("checkoutToken", (String) checkout.get("checkoutToken"))
+                        .param("fullName", "Nguyễn Văn An").param("phone", "0912345678")
+                        .param("address", "Địa chỉ mẫu").param("discountPercent", "100").param("finalAmount", "0"))
+                .andExpect(view().name("Checkout"))
+                .andExpect(model().attributeExists("errorMessage", "checkoutToken"))
+                .andReturn().getModelAndView().getModel();
+        assertMoney("245000", ((OrderPricing.Quote) result.get("quote")).finalAmount());
+        assertNotEquals(checkout.get("checkoutToken"), result.get("checkoutToken"));
+        assertEquals(5, book.getQuantity());
+    }
+
+    private static OrderPricing.Quote quote(ExtendedModelMap model) {
+        return (OrderPricing.Quote) model.get("quote");
+    }
+
+    private void signIn() {
+        var user = new User();
+        user.setId(7);
+        var users = mock(UserRepository.class);
+        when(users.findById(7)).thenReturn(Optional.of(user));
+        ReflectionTestUtils.setField(controller, "userRepository", users);
+        ReflectionTestUtils.setField(controller, "ordersService", mock(OrdersService.class));
+        session.setAttribute("currentUser", user);
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), actual::toPlainString);
     }
 }

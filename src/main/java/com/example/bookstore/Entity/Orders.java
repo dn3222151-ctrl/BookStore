@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,8 +30,16 @@ public class Orders {
     @Column(name = "order_date")
     private LocalDateTime orderDate;
 
-    @Column(name = "total_amount", nullable = false)
-    private double totalAmount;
+    @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmountDecimal = BigDecimal.ZERO;
+
+    public double getTotalAmount() {
+        return totalAmountDecimal.doubleValue();
+    }
+
+    public void setTotalAmount(double amount) {
+        totalAmountDecimal = BigDecimal.valueOf(amount);
+    }
 
     @Column(name = "status", length = 50)
     private String status;

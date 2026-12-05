@@ -20,9 +20,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.WebUtils;
 
 @Controller
 public class LoginController {
+
+    static final String RESUME_CHECKOUT = "resumeCheckout";
+    static final String ORDER_CANCEL_TOKEN = "orderCancelToken";
 
     @Autowired
     private LoginService loginService;
@@ -36,9 +40,15 @@ public class LoginController {
                                 @RequestParam(value = "required", required = false) String required,
                                 Model model,
                                 HttpSession session) {
-        User currentUser = (User) session.getAttribute("currentUser");
-        if (currentUser != null) {
-            return redirectByRole(currentUser);
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (session.getAttribute("currentUser") instanceof User principal) {
+                User currentUser = userRepository.findById(principal.getId()).orElse(null);
+                if (currentUser != null) {
+                    return redirectAfterLogin(currentUser, session);
+                }
+                session.removeAttribute("currentUser");
+                session.removeAttribute(ORDER_CANCEL_TOKEN);
+            }
         }
 
         if (logout != null) {
@@ -48,7 +58,9 @@ public class LoginController {
             model.addAttribute("message", "Đăng ký thành công! Vui lòng đăng nhập.");
         }
         if (required != null) {
-            model.addAttribute("error", "Vui lòng đăng nhập để tiếp tục thanh toán!");
+            model.addAttribute("error", Boolean.TRUE.equals(session.getAttribute(RESUME_CHECKOUT))
+                    ? "Vui lòng đăng nhập để tiếp tục thanh toán!"
+                    : "Vui lòng đăng nhập để sử dụng chức năng này.");
         }
 
         model.addAttribute("loginRequest", new LoginRequest());
@@ -73,18 +85,24 @@ public class LoginController {
         }
 
         User user = response.getUser();
-        session.setAttribute("currentUser", user);
-        return redirectByRole(user);
+        synchronized (WebUtils.getSessionMutex(session)) {
+            request.changeSessionId();
+            session.setAttribute("currentUser", user);
+            session.removeAttribute(ORDER_CANCEL_TOKEN);
+            return redirectAfterLogin(user, session);
+        }
     }
 
-    private String redirectByRole(User user) {
+    private String redirectAfterLogin(User user, HttpSession session) {
+        boolean resumeCheckout = Boolean.TRUE.equals(session.getAttribute(RESUME_CHECKOUT));
+        session.removeAttribute(RESUME_CHECKOUT);
         if (Role.hasRole(user, Role.ADMIN)) {
             return "redirect:/books/hienthi";
         }
         if (Role.hasRole(user, Role.STAFF)) {
             return "redirect:/admin/orders";
         }
-        return "redirect:/shop";
+        return resumeCheckout ? "redirect:/shop/checkout" : "redirect:/shop";
     }
 
     @GetMapping("/register")

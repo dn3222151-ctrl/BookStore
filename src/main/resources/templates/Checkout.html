@@ -41,6 +41,7 @@
                 <h6 class="fw-semibold border-bottom pb-2 mb-3 xian-serif-title">Địa chỉ nhận hàng</h6>
 
                 <form id="checkoutForm" th:action="@{/shop/checkout}" method="post">
+                    <input type="hidden" name="checkoutToken" th:value="${checkoutToken}">
                     <div class="mb-3">
                         <label for="checkout-fullName" class="form-label small text-body-secondary">Họ và tên người nhận *</label>
                         <input type="text" name="fullName" id="checkout-fullName" autocomplete="name" class="form-control"
@@ -105,39 +106,40 @@
                                 <div class="small fw-semibold xian-wrap" th:text="${item.book.title}">Tên sách</div>
                                 <div class="small text-body-secondary">
                                     SL: <span th:text="${item.quantity}">1</span> ×
-                                    <span th:text="${#numbers.formatDecimal(item.book.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
+                                    <span th:text="${#strings.replace(#numbers.formatDecimal(item.book.price, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span>
                                 </div>
                             </div>
                         </div>
                         <div class="small fw-semibold"
-                             th:text="${#numbers.formatDecimal(item.subtotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</div>
+                             th:text="${#strings.replace(#numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</div>
                     </div>
                 </div>
 
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-body-secondary">Tạm tính</span>
-                    <strong th:text="${#numbers.formatDecimal(totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</strong>
+                    <strong th:text="${#strings.replace(#numbers.formatDecimal(quote.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">200.000 đ</strong>
                 </div>
 
-                <div th:if="${realm != null and realm.discountPercent > 0}" class="d-flex justify-content-between text-success small mb-2">
+                <div class="d-flex flex-wrap justify-content-between gap-1 text-success small mb-2">
                     <span>
                         <i class="bi bi-stars me-1"></i>
-                        Ưu đãi <strong th:text="${realm.name}">Cảnh giới</strong> (-<span th:text="${realm.discountPercent}">0</span>%)
+                        Ưu đãi <strong th:text="${quote.realmName}">Cảnh giới</strong> (<span th:text="${quote.discountPercent}">0</span>%)
                     </span>
                     <span class="fw-semibold"
-                          th:text="'-' + ${#numbers.formatDecimal(discountAmount != null ? discountAmount : 0, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</span>
+                          th:text="(${quote.discountAmount.signum() > 0} ? '−' : '') + ${#strings.replace(#numbers.formatDecimal(quote.discountAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">0 đ</span>
                 </div>
 
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-body-secondary">Phí vận chuyển</span>
-                    <span class="fw-semibold">Miễn phí</span>
+                    <span class="fw-semibold"
+                          th:text="${#strings.replace(#numbers.formatDecimal(quote.shippingFee, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">0 đ</span>
                 </div>
 
                 <div class="border-top pt-3">
                     <div class="d-flex justify-content-between align-items-baseline">
                         <span class="fw-semibold">Tổng thanh toán</span>
                         <span class="fs-5 fw-semibold text-danger"
-                              th:text="${#numbers.formatDecimal(finalAmount != null ? finalAmount : totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</span>
+                              th:text="${#strings.replace(#numbers.formatDecimal(quote.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">200.000 đ</span>
                     </div>
                 </div>
 

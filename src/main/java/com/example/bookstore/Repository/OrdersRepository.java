@@ -23,6 +23,8 @@ public interface OrdersRepository extends JpaRepository<Orders, Integer> {
 
     List<Orders> findByUserIdOrderByOrderDateDesc(Integer userId);
 
+    Optional<Orders> findByIdAndUserId(Integer id, Integer userId);
+
     List<Orders> findByStatusOrderByOrderDateDesc(String status);
 
     @Query("""

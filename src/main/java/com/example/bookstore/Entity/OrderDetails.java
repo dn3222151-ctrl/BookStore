@@ -1,6 +1,7 @@
 package com.example.bookstore.Entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -31,5 +32,9 @@ public class OrderDetails {
 
     @Column(name = "price", nullable = false)
     private double price;
+
+    public BigDecimal getSubtotal() {
+        return BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(quantity));
+    }
 }
 

@@ -55,7 +55,7 @@
 
 <nav class="navbar bg-body sticky-top order-detail-nav" aria-label="Điều hướng quản trị">
     <div class="container order-detail-shell gap-2">
-        <a class="navbar-brand fw-semibold me-0" th:href="@{/admin/orders}">
+        <a class="navbar-brand fw-semibold me-0" th:href="${customerOrderView == true} ? @{/shop} : @{/admin/orders}">
             <i class="bi bi-book-half me-1" aria-hidden="true"></i> BookStore Admin
         </a>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Chuyển sang nền tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
@@ -63,7 +63,7 @@
 </nav>
 
 <main class="container order-detail-shell py-4">
-    <a th:href="@{/admin/orders}" class="btn btn-outline-secondary btn-sm mb-3">
+    <a th:href="${customerOrderView == true} ? @{/shop/my-orders} : @{/admin/orders}" class="btn btn-outline-secondary btn-sm mb-3">
         <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Danh sách đơn hàng
     </a>
 
@@ -115,7 +115,7 @@
                     <dd class="mb-0" th:text="${order.shippingAddress}">Địa chỉ</dd>
                 </dl>
             </section>
-            <section class="order-panel p-3 p-sm-4" aria-labelledby="status-heading">
+            <section th:unless="${customerOrderView == true}" class="order-panel p-3 p-sm-4" aria-labelledby="status-heading">
                 <h2 id="status-heading" class="h5 xian-serif-title order-section-heading pb-2 mb-3">Cập nhật đơn hàng</h2>
                 <form th:action="@{/admin/orders/{id}/status(id=${order.id})}" method="post">
                     <label class="form-label small text-body-secondary" for="orderStatus">Thay đổi trạng thái</label>
@@ -169,11 +169,11 @@
                                 </div>
                             </td>
                             <td class="text-end text-nowrap">
-                                <span th:text="${#numbers.formatDecimal(detail.price, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
+                                <span th:text="${#strings.replace(#numbers.formatDecimal(detail.price, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span>
                             </td>
                             <td class="text-center" th:text="${detail.quantity}">1</td>
                             <td class="text-end fw-semibold text-nowrap">
-                                <span th:text="${#numbers.formatDecimal(detail.price * detail.quantity, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</span>
+                                <span th:text="${#strings.replace(#numbers.formatDecimal(detail.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span>
                             </td>
                         </tr>
                         </tbody>
@@ -182,7 +182,7 @@
                 <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 border-top bg-body-tertiary p-3 p-sm-4">
                     <span class="fw-semibold">Tổng cộng</span>
                     <strong class="fs-5 text-danger"
-                            th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">200.000 đ</strong>
+                            th:text="${#strings.replace(#numbers.formatDecimal(order.totalAmountDecimal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">200.000 đ</strong>
                 </div>
             </section>
         </div>
