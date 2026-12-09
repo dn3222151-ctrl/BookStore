@@ -139,10 +139,17 @@ public class ShopController {
         return "redirect:/login?required=true";
     }
 
+    // Giữ tương thích với các unit test gọi shopCatalog 4 tham số
+    public String shopCatalog(String keyword, Integer categoryId, Model model, HttpSession session) {
+        return shopCatalog(keyword, categoryId, 1, "default", model, session);
+    }
+
     @GetMapping
     @Transactional(readOnly = true)
     public String shopCatalog(@RequestParam(value = "keyword", required = false) String keyword,
                               @RequestParam(value = "categoryId", required = false) Integer categoryId,
+                              @RequestParam(value = "page", defaultValue = "1") int page,
+                              @RequestParam(value = "sort", defaultValue = "default") String sort,
                               Model model,
                               HttpSession session) {
         if (keyword != null && keyword.length() > 255) {
@@ -153,18 +160,65 @@ public class ShopController {
             model.addAttribute("errorMessage", "Thể loại lọc không tồn tại.");
             categoryId = null;
         }
-        List<Books> books = booksService.searchAndFilter(keyword, categoryId);
+
+        List<Books> filteredBooks = new ArrayList<>(booksService.searchAndFilter(keyword, categoryId));
+
+        if ("price_asc".equals(sort)) {
+            filteredBooks.sort(Comparator.comparingDouble(Books::getPrice));
+        } else if ("price_desc".equals(sort)) {
+            filteredBooks.sort(Comparator.comparingDouble(Books::getPrice).reversed());
+        } else if ("newest".equals(sort)) {
+            filteredBooks.sort(Comparator.comparingInt(Books::getId).reversed());
+        }
+
+        int pageSize = 8;
+        int totalBooks = filteredBooks.size();
+        int totalPages = Math.max(1, (int) Math.ceil((double) totalBooks / pageSize));
+        int currentPage = Math.max(1, Math.min(page, totalPages));
+        int fromIndex = (currentPage - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, totalBooks);
+        List<Books> pagedBooks = filteredBooks.subList(fromIndex, toIndex);
+
         User currentUser = authenticatedCustomer(session);
         var currentRealm = resolveCurrentRealm(currentUser);
-        addProductPricing(model, currentRealm, books);
+        addProductPricing(model, currentRealm, pagedBooks);
 
-        model.addAttribute("books", books);
+        List<BestSellerItem> bestSellers = buildBestSellers(currentRealm);
+
+        Map<Integer, String> categoryThumbs = new HashMap<>();
+        for (BestSellerItem item : bestSellers) {
+            if (item.getCategoryId() != null
+                    && !categoryThumbs.containsKey(item.getCategoryId())
+                    && item.getImageUrl() != null && !item.getImageUrl().isBlank()) {
+                categoryThumbs.put(item.getCategoryId(), item.getImageUrl());
+            }
+        }
+
+        List<BestSellerItem> flashSaleBooks = bestSellers.stream()
+                .filter(b -> b.getQuantity() > 0)
+                .limit(5)
+                .toList();
+        List<BestSellerItem> trendingBooks = bestSellers.stream().limit(8).toList();
+        List<BestSellerItem> newArrivalBooks = bestSellers.stream()
+                .sorted(Comparator.comparingInt(BestSellerItem::getId).reversed())
+                .limit(8)
+                .toList();
+
+        model.addAttribute("books", pagedBooks);
+        model.addAttribute("totalBooks", totalBooks);
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("sort", sort);
         model.addAttribute("categories", categoriesService.getAllCategories());
         model.addAttribute("selectedCategory", categoryId);
         model.addAttribute("keyword", keyword);
         model.addAttribute("cartCount", getCartItemCount(session));
         model.addAttribute("currentUser", currentUser);
-        model.addAttribute("bestSellerBooks", buildBestSellers(currentRealm));
+        model.addAttribute("bestSellerBooks", bestSellers);
+        model.addAttribute("flashSaleBooks", flashSaleBooks);
+        model.addAttribute("trendingBooks", trendingBooks);
+        model.addAttribute("newArrivalBooks", newArrivalBooks);
+        model.addAttribute("categoryThumbs", categoryThumbs);
         return "Shop";
     }
 
@@ -544,12 +598,14 @@ public class ShopController {
             return "redirect:/shop/my-orders";
         }
     }
+
     public record ReviewPreview(String reviewerName, String dateText, int rating, String content) {}
 
     public static class BestSellerItem {
         private final int id;
         private final String title;
         private final String author;
+        private final double price;
         private final OrderPricing.Quote quote;
         private final int quantity;
         private final String description;
@@ -566,6 +622,7 @@ public class ShopController {
             this.id = book.getId();
             this.title = book.getTitle() != null ? book.getTitle() : "";
             this.author = book.getAuthor() != null && !book.getAuthor().isBlank() ? book.getAuthor() : "Chưa rõ tác giả";
+            this.price = book.getPrice();
             this.quote = quote;
             this.quantity = book.getQuantity();
             this.description = book.getDescription() != null && !book.getDescription().isBlank()
@@ -583,6 +640,7 @@ public class ShopController {
         public int getId() { return id; }
         public String getTitle() { return title; }
         public String getAuthor() { return author; }
+        public double getPrice() { return price; }
         public OrderPricing.Quote getQuote() { return quote; }
         public int getQuantity() { return quantity; }
         public String getDescription() { return description; }
@@ -651,5 +709,4 @@ public class ShopController {
                         .thenComparing(Comparator.comparingInt(BestSellerItem::getId).reversed()))
                 .toList();
     }
-
 }
