@@ -39,6 +39,7 @@ import com.example.bookstore.Entity.ForumPost;
 import com.example.bookstore.Repository.ForumPostRepository;
 import java.time.format.DateTimeFormatter;
 
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -430,16 +431,48 @@ public class ShopController {
 
     @GetMapping("/cart")
     @Transactional(readOnly = true)
-    public String viewCart(Model model, HttpSession session) {
+    public String viewCart(@RequestParam(value = "keyword", required = false) String keyword,
+                           Model model, HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            var items = cartItems(getCartFromSession(session));
+            Map<Integer, Integer> cart = getCartFromSession(session);
+            var items = cartItems(cart);
             model.addAttribute("cartItems", items);
             model.addAttribute("quote", quote(items, authenticatedCustomer(session)));
             model.addAttribute("cartCheckoutAllowed", canCheckout(items));
             model.addAttribute("cartCount", getCartItemCount(session));
             model.addAttribute("currentUser", session.getAttribute("currentUser"));
+            addCartSuggestions(model, cart, keyword);
         }
         return "Cart";
+    }
+
+    public String viewCart(Model model, HttpSession session) {
+        return viewCart(null, model, session);
+    }
+
+    /** Bỏ dấu tiếng Việt + đưa về chữ thường để tìm "rung" vẫn ra "Rừng". */
+    private static String fold(String text) {
+        if (text == null) return "";
+        return Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd').replace('Đ', 'D')
+                .toLowerCase(Locale.ROOT);
+    }
+
+    /** Sách còn hàng và chưa có trong giỏ, để khách thêm tiếp ngay tại trang giỏ hàng. */
+    private void addCartSuggestions(Model model, Map<Integer, Integer> cart, String keyword) {
+        if (keyword != null && keyword.length() > 255) {
+            model.addAttribute("suggestionError", "Từ khóa tối đa 255 ký tự.");
+            keyword = null;
+        }
+        String needle = fold(keyword == null ? "" : keyword.trim());
+        List<Books> suggestions = booksService.searchAndFilter(null, null).stream()
+                .filter(b -> b.getQuantity() > 0 && b.getPrice() > 0 && !cart.containsKey(b.getId()))
+                .filter(b -> needle.isEmpty() || fold(b.getTitle()).contains(needle) || fold(b.getAuthor()).contains(needle))
+                .limit(12)
+                .toList();
+        model.addAttribute("suggestedBooks", suggestions);
+        model.addAttribute("suggestKeyword", keyword);
     }
 
     @PostMapping("/cart/update")
@@ -760,4 +793,5 @@ public class ShopController {
                         .thenComparing(Comparator.comparingInt(BestSellerItem::getId).reversed()))
                 .toList();
     }
+
 }
