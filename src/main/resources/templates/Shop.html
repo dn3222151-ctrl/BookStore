@@ -3,43 +3,218 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hiệu Sách Trực Tuyến - BookStore</title>
+    <title>BookStore - Tàng Kinh Các</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" th:href="@{/css/realm-styles.css}">
-    <script th:src="@{/js/bookstore-theme.js}"></script>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('bookstore-theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', savedTheme);
+        })();
+    </script>
     <style>
         body { font-size: 14px; }
-        .book-img-wrapper { height: 220px; background: var(--bs-tertiary-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; }
-        .book-img-wrapper img { max-height: 100%; max-width: 100%; object-fit: cover; }
+        #catalog-section, #bestSellersSection, #trendSection {
+            scroll-margin-top: 76px;
+        }
+        .book-img-wrapper {
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            background: var(--bs-tertiary-bg);
+        }
+        .book-img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: relative;
+            z-index: 2;
+        }
+        .xian-cover-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: var(--bs-secondary-color);
+            font-size: 0.8rem;
+            z-index: 1;
+        }
+        .realm-showcase-box {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.14) 0%, rgba(225, 29, 72, 0.12) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            border-radius: 14px;
+            padding: 18px;
+        }
+        [data-bs-theme="dark"] .realm-showcase-box {
+            background: linear-gradient(135deg, rgba(120, 53, 15, 0.35) 0%, rgba(136, 19, 55, 0.3) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+        }
+        .showcase-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            border-radius: 10px;
+            background: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+        }
+        .btn-cart-mini {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: none;
+            background: #e11d48;
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        .btn-cart-mini:hover {
+            background: #be123c;
+            transform: scale(1.06);
+        }
+        .sold-progress {
+            position: relative;
+            height: 18px;
+            border-radius: 999px;
+            background: rgba(225, 29, 72, 0.16);
+            overflow: hidden;
+        }
+        .sold-progress-bar {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #e11d48, #f59e0b);
+        }
+        .sold-progress-label {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+        }
+        .section-card-box {
+            background: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+            border-radius: 14px;
+            padding: 18px;
+        }
+        .category-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 8px;
+            padding: 12px 8px;
+            border-radius: 10px;
+            text-decoration: none;
+            color: var(--bs-body-color);
+            transition: background 0.18s ease, transform 0.18s ease;
+        }
+        .category-tile:hover {
+            background: var(--bs-tertiary-bg);
+            transform: translateY(-2px);
+            color: #e11d48;
+        }
+        .category-tile-icon {
+            width: 58px;
+            height: 68px;
+            border-radius: 10px;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-tertiary-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--bs-secondary-color);
+            font-size: 1.5rem;
+        }
+        .category-tile-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .trend-tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--bs-secondary-color);
+            font-weight: 600;
+            padding: 6px 12px;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+        }
+        .trend-tab-btn.active {
+            color: #e11d48;
+            border-bottom-color: #e11d48;
+        }
+        .bookstore-footer {
+            background: var(--bs-body-bg);
+            border-top: 1px solid var(--bs-border-color);
+            margin-top: 48px;
+            padding: 36px 0 24px;
+            font-size: 0.86rem;
+        }
+        .bookstore-footer a {
+            color: var(--bs-secondary-color);
+            text-decoration: none;
+        }
+        .bookstore-footer a:hover {
+            color: #e11d48;
+        }
+        .bs-review-text.clamped {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
     </style>
 </head>
-<body class="bg-body-tertiary" data-book-catalog data-realm-intro>
+<body>
 
-<!-- Thẻ theo dõi Đột phá Cảnh giới -->
-<div th:if="${currentUser != null and currentRealm != null}" id="realm-tracker"
-     th:data-user-id="${currentUser.id}"
-     th:data-level="${currentRealm.level}"
-     th:data-name="${currentRealm.name}"
-     th:data-title="${currentRealm.title}"
-     th:data-perks="${currentRealm.perks}"></div>
+<!-- Tracker Cảnh Giới cho realm-effects.js -->
+<div th:if="${currentUser != null and currentRealm != null}"
+     id="realm-tracker"
+     th:attr="data-user-id=${currentUser.id},
+              data-level=${currentRealm.level},
+              data-name=${currentRealm.name},
+              data-title=${currentRealm.title},
+              data-perks=${currentRealm.perks}"
+     style="display:none;"></div>
 
-<!-- Navigation Bar -->
+<!-- Navbar -->
 <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
     <div class="container">
         <a class="navbar-brand fw-semibold" th:href="@{/shop}">
             <i class="bi bi-book-half me-1"></i> BookStore
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#shopNav" aria-controls="shopNav" aria-expanded="false" aria-label="Mở điều hướng">
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#shopNav"
+                aria-controls="shopNav" aria-expanded="false" aria-label="Mở menu">
             <span class="navbar-toggler-icon"></span>
         </button>
 
         <div class="collapse navbar-collapse" id="shopNav">
-            <!-- Search bar -->
+            <!-- Thanh tìm kiếm -->
             <form th:action="@{/shop}" method="get" class="d-flex mx-auto my-2 my-lg-0" style="max-width: 440px; width: 100%;">
                 <input type="hidden" name="categoryId" th:value="${selectedCategory}" th:if="${selectedCategory != null and selectedCategory > 0}">
                 <div class="input-group input-group-sm">
-                    <input type="text" name="keyword" maxlength="255" aria-label="Tìm kiếm sách" th:value="${keyword}" class="form-control" placeholder="Tìm kiếm sách...">
+                    <input type="text" name="keyword" maxlength="255" aria-label="Tìm kiếm sách"
+                           th:value="${keyword}" class="form-control" placeholder="Tìm kiếm sách...">
                     <button class="btn btn-outline-secondary" type="submit" aria-label="Tìm sách">
                         <i class="bi bi-search"></i>
                     </button>
@@ -47,19 +222,20 @@
             </form>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <!-- Diễn đàn -->
                 <a th:href="@{/forum}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-chat-dots me-1"></i> Diễn đàn
                 </a>
 
-                <!-- Kệ sách -->
                 <a th:href="@{/shop/cart}" class="btn btn-outline-secondary btn-sm position-relative">
                     <i class="bi bi-bookshelf me-1"></i> Giỏ hàng
-                    <span th:if="${cartCount > 0}" class="badge bg-danger position-absolute top-0 start-100 translate-middle" th:text="${cartCount}">0</span>
+                    <span th:if="${cartCount != null and cartCount > 0}"
+                          class="badge bg-danger position-absolute top-0 start-100 translate-middle"
+                          th:text="${cartCount}">0</span>
                 </a>
 
-                <!-- Nút đổi Sáng/Tối nhanh cho khách chưa login -->
-                <button th:if="${currentUser == null}" type="button" class="btn btn-outline-secondary btn-sm" data-theme-toggle aria-label="Đổi nền sáng hoặc tối" title="Đổi nền Sáng/Tối">
+                <button th:if="${currentUser == null}" type="button" class="btn btn-outline-secondary btn-sm"
+                        onclick="if(typeof toggleThemeWithRipple==='function'){toggleThemeWithRipple(event)}else{const t=document.documentElement.getAttribute('data-bs-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-bs-theme',t);localStorage.setItem('bookstore-theme',t);}"
+                        aria-label="Đổi nền sáng hoặc tối" title="Đổi nền Sáng/Tối">
                     <i class="bi bi-circle-half"></i>
                 </button>
 
@@ -75,7 +251,7 @@
                                   th:text="${currentUser.fullName}">Người dùng</span>
                             <span th:if="${currentRealm != null}"
                                   class="user-realm-subtitle"
-                                  th:text="'「' + ${currentRealm.title} + '」'">「Thiên Đế Chí Tôn」</span>
+                                  th:text="'「' + ${currentRealm.title} + '」'">「Cảnh giới」</span>
                         </div>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
@@ -85,12 +261,7 @@
                         </li>
                         <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
                             <a class="dropdown-item" th:href="@{/admin/users}">
-                                <i class="bi bi-people me-2" aria-hidden="true"></i> Quản lý thành viên
-                            </a>
-                        </li>
-                        <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
-                            <a class="dropdown-item" th:href="@{/admin/users}">
-                                <i class="bi bi-stars me-2 text-warning"></i> Quản lý Cảnh giới
+                                <i class="bi bi-stars me-2 text-warning"></i> Quản lý Thành viên & Cảnh giới
                             </a>
                         </li>
                         <li th:if="${'ADMIN'.equalsIgnoreCase(#strings.trim(currentUser.role)) or 'STAFF'.equalsIgnoreCase(#strings.trim(currentUser.role))}">
@@ -119,9 +290,10 @@
                             </a>
                         </li>
                         <li>
-                            <button type="button" class="dropdown-item" data-theme-toggle>
+                            <button type="button" class="dropdown-item"
+                                    onclick="if(typeof toggleThemeWithRipple==='function'){toggleThemeWithRipple(event)}else{const t=document.documentElement.getAttribute('data-bs-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-bs-theme',t);localStorage.setItem('bookstore-theme',t);}">
                                 <i class="bi bi-moon-stars me-2"></i>
-                                <span>Đổi nền</span>
+                                <span>Đổi nền Sáng / Tối</span>
                             </button>
                         </li>
                         <li><hr class="dropdown-divider"></li>
@@ -143,355 +315,605 @@
     </div>
 </nav>
 
-<div class="container py-4">
-
+<main class="container py-4">
+    <!-- Thông báo -->
     <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="bi bi-check-circle me-2"></i> <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show" role="alert">
         <i class="bi bi-exclamation-triangle me-2"></i> <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
-    <div class="xian-banner rounded p-4 mb-4">
+    <!-- Hero Banner -->
+    <div class="card xian-banner p-4 mb-4">
         <span class="xian-corner xian-corner-tl"></span>
         <span class="xian-corner xian-corner-tr"></span>
         <span class="xian-corner xian-corner-bl"></span>
         <span class="xian-corner xian-corner-br"></span>
-
-        <div class="row align-items-center xian-banner-corners">
+        <div class="row align-items-center">
             <div class="col-lg-8">
-                <h4 class="fw-semibold mb-2">
-                    Mở trang sách, mở tương lai
-                    <span class="xian-mini-seal">Tàng Kinh</span>
-                </h4>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <h4 class="fw-bold mb-0 xian-serif-title">Mở trang sách, mở tương lai</h4>
+                    <span class="badge bg-danger">Tàng Kinh</span>
+                </div>
                 <p class="text-body-secondary mb-3">
                     Chào mừng bạn đến với BookStore — nơi hội tụ những đầu sách về Công nghệ, Manga, Kinh tế và Văn học.
                 </p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a th:href="@{/shop}" class="btn btn-dark btn-sm">Khám phá ngay</a>
+                    <a href="#catalog-section" class="btn btn-dark btn-sm">Khám phá ngay</a>
                     <a th:href="@{/forum}" class="btn btn-outline-secondary btn-sm">Vào Diễn đàn</a>
                     <a th:if="${currentUser == null}" th:href="@{/register}" class="btn btn-outline-secondary btn-sm">Đăng ký thành viên</a>
                 </div>
             </div>
             <div class="col-lg-4 text-center d-none d-lg-block">
-                <i class="bi bi-journal-richtext xian-banner-icon"></i>
+                <i class="bi bi-journal-richtext text-warning opacity-75" style="font-size: 76px;"></i>
             </div>
         </div>
     </div>
 
-    <!-- Khối Sách Bán Chạy Nhất (Best Sellers) -->
-    <section th:if="${#strings.isEmpty(keyword) and bestSellerBooks != null and !bestSellerBooks.empty}"
-             id="bestSellersSection"
-             class="bs-section mb-4"
-             th:data-discount-percent="${currentRealm != null ? currentRealm.discountPercent : 0}">
-        <div class="bs-header">
-            <h2 class="bs-heading">
-                <i class="bi bi-fire bs-flame-icon" aria-hidden="true"></i>
-                <span>Best Sellers</span>
-            </h2>
-            <div class="bs-tabs-bar">
-                <div class="bs-tabs-scroll" id="bsTabsScroll" role="tablist" aria-label="Thể loại sách bán chạy">
-                    <button type="button" class="bs-tab-btn active" data-bs-cat="all" role="tab" aria-selected="true">
-                        Tất cả
-                    </button>
-                    <button type="button" class="bs-tab-btn"
-                            th:each="cat : ${categories}"
-                            th:data-bs-cat="${cat.id}"
-                            th:text="${cat.name}"
-                            role="tab" aria-selected="false">
-                        Văn học
-                    </button>
-                </div>
-                <button type="button" class="bs-tab-arrow" id="bsTabNextBtn" aria-label="Xem thêm thể loại">
-                    <i class="bi bi-chevron-right"></i>
-                </button>
+    <!-- 1. KHỐI ĐẶC QUYỀN CẢNH GIỚI / SÁCH ĐỀ CỬ NỔI BẬT -->
+    <section th:if="${#strings.isEmpty(keyword) and (selectedCategory == null or selectedCategory <= 0) and (currentPage == null or currentPage == 1) and flashSaleBooks != null and !flashSaleBooks.isEmpty()}"
+             class="realm-showcase-box mb-4">
+        <div class="showcase-header">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <th:block th:if="${currentRealm != null and currentRealm.discountPercent > 0}">
+                    <span class="fw-bold fs-6 text-warning-emphasis">
+                        <i class="bi bi-stars text-warning me-1"></i>ĐẶC QUYỀN <span th:text="${#strings.toUpperCase(currentRealm.name)}">CẢNH GIỚI</span>
+                    </span>
+                    <span class="badge bg-danger" th:text="'Giảm ' + ${currentRealm.discountPercent} + '% toàn bộ kho sách'">Giảm 15%</span>
+                </th:block>
+                <th:block th:unless="${currentRealm != null and currentRealm.discountPercent > 0}">
+                    <span class="fw-bold fs-6 text-danger">
+                        <i class="bi bi-award-fill me-1"></i>SÁCH ĐỀ CỬ NỔI BẬT
+                    </span>
+                    <a th:href="${currentUser != null ? '/account' : '/login'}" class="badge text-bg-warning text-decoration-none">
+                        Nâng Cảnh giới để giảm tới 25% →
+                    </a>
+                </th:block>
             </div>
+            <a href="#catalog-section" class="small fw-semibold text-decoration-none">
+                Xem tất cả <i class="bi bi-chevron-right"></i>
+            </a>
         </div>
 
-        <div class="row g-0">
-            <!-- Cột trái: Bảng xếp hạng Top 5 -->
-            <div class="col-lg-5 bs-rank-list" id="bsRankList">
-                <div th:each="item, st : ${bestSellerBooks}"
-                     class="bs-rank-item"
-                     th:classappend="${st.index == 0 ? ' active' : ''}"
-                     th:style="${st.index >= 5 ? 'display:none;' : ''}"
-                     role="button"
-                     tabindex="0"
-                     th:data-book-id="${item.id}"
-                     th:data-title="${item.title}"
-                     th:data-author="${item.author}"
-                     th:data-offer-price="${#strings.replace(#numbers.formatDecimal(item.quote.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'"
-                     th:data-original-price="${#strings.replace(#numbers.formatDecimal(item.quote.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'"
-                     th:data-detail-url="@{/shop/book/{id}(id=${item.id})}"
-                     th:data-quantity="${item.quantity}"
-                     th:data-description="${item.description}"
-                     th:data-image-url="${item.imageUrl}"
-                     th:data-category-id="${item.categoryId != null ? item.categoryId : ''}"
-                     th:data-category-name="${item.categoryName}"
-                     th:data-sold-count="${item.soldCount}"
-                     th:data-avg-rating="${item.avgRating}"
-                     th:data-review-count="${item.reviewCount}">
-                    <div class="bs-rank-num" th:classappend="${st.index < 3 ? ' top-3' : ''}" th:text="${st.index + 1}">1</div>
-                    <div class="bs-rank-thumb">
+        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3">
+            <div th:each="item : ${flashSaleBooks}" class="col"
+                 th:with="hasDiscount=${currentRealm != null and currentRealm.discountPercent > 0},
+                          finalPrice=${hasDiscount ? (item.price * (100 - currentRealm.discountPercent) / 100.0) : item.price}">
+                <div class="card h-100 border-0 shadow-sm">
+                    <a th:href="@{/shop/book/{id}(id=${item.id})}" class="book-img-wrapper border-bottom text-decoration-none" style="height: 175px;">
                         <img th:if="${item.imageUrl != null and !item.imageUrl.isEmpty() and (#strings.startsWith(item.imageUrl, 'https://') or #strings.startsWith(item.imageUrl, 'http://') or #strings.startsWith(item.imageUrl, '/'))}"
-                             th:src="@{${item.imageUrl}}"
-                             th:alt="${item.title}"
-                             loading="lazy"
-                             referrerpolicy="no-referrer"
-                             onerror="this.remove()">
-                        <i class="bi bi-journal-bookmark fs-4 text-body-secondary bs-fallback-icon" aria-hidden="true"></i>
-                    </div>
-                    <div class="flex-grow-1 min-w-0">
-                        <span class="bs-rank-badge" th:classappend="${st.index < 3 ? ' top-3' : ''}">
-                            <i class="bi bi-fire" aria-hidden="true"></i>
-                            <span class="bs-top-label" th:text="'Top ' + ${st.index + 1}">Top 1</span>
-                        </span>
-                        <div class="bs-rank-title text-body" th:text="${item.title}">Tên sách</div>
-                        <div class="d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
-                            <span th:if="${item.reviewCount > 0}" class="fw-semibold text-warning">
-                                <i class="bi bi-star-fill" aria-hidden="true"></i>
-                                <span th:text="${item.avgRating}">5</span>
-                            </span>
-                            <span>Đã bán <strong th:text="${item.soldCount}">0</strong> cuốn</span>
-                        </div>
-                    </div>
+                             th:src="${item.imageUrl}" th:alt="${item.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                        <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark"></i> Chưa có bìa</span>
+                    </a>
+                    <div class="card-body d-flex flex-column p-2 p-sm-3">
+                        <a th:href="@{/shop/book/{id}(id=${item.id})}" class="fw-semibold text-truncate text-decoration-none text-body small mb-1"
+                           th:title="${item.title}" th:text="${item.title}">Tên sách</a>
 
-                    <!-- Nguồn đánh giá ẩn cho từng cuốn để JS đồng bộ sang khung phải -->
-                    <div class="bs-review-source d-none">
-                        <div th:if="${item.reviews == null or item.reviews.empty}" class="text-center text-body-secondary small py-3">
-                            Chưa có đánh giá nào cho cuốn sách này.
-                            <a th:href="|/shop/book/${item.id}#book-reviews|" class="fw-semibold text-decoration-none">Viết đánh giá đầu tiên</a>
-                        </div>
-                        <div th:each="rev : ${item.reviews}" class="bs-review-row">
+                        <div class="d-flex align-items-end justify-content-between gap-1 mt-auto mb-2">
                             <div>
-                                <div class="fw-semibold small text-body" th:text="${rev.reviewerName}">Độc giả</div>
-                                <div class="small text-body-secondary" th:text="${rev.dateText}">05/12/2026</div>
-                            </div>
-                            <div>
-                                <div class="bs-review-stars" th:aria-label="|Đánh giá ${rev.rating} trên 5 sao|">
-                                    <i th:each="s : ${#numbers.sequence(1, 5)}"
-                                       class="bi"
-                                       th:classappend="${s <= rev.rating ? ' bi-star-fill' : ' bi-star text-body-secondary opacity-50'}"></i>
+                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                    <span class="fw-bold text-danger"
+                                          th:text="${#numbers.formatDecimal(finalPrice, 1, 'POINT', 0, 'COMMA') + ' đ'}">90.000 đ</span>
+                                    <span th:if="${hasDiscount}"
+                                          class="badge bg-danger" style="font-size: 0.65rem;"
+                                          th:text="'-' + ${currentRealm.discountPercent} + '%'">-15%</span>
                                 </div>
-                                <div class="bs-review-text"
-                                     th:classappend="${rev.content != null and #strings.length(rev.content) > 150 ? ' clamped' : ''}">“<span th:text="${rev.content}">Nội dung đánh giá</span>”</div>
-                                <button th:if="${rev.content != null and #strings.length(rev.content) > 150}"
-                                        type="button" class="bs-see-more-btn">Xem thêm</button>
+                                <small th:if="${hasDiscount}"
+                                       class="text-body-secondary text-decoration-line-through d-block" style="font-size: 0.72rem;"
+                                       th:text="${#numbers.formatDecimal(item.price, 1, 'POINT', 0, 'COMMA') + ' đ'}">120.000 đ</small>
                             </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="bsEmptyListMsg" class="p-4 text-center text-body-secondary small" style="display: none;">
-                    Chưa có sách thuộc thể loại này.
-                </div>
-            </div>
-
-            <!-- Cột phải: Xem chi tiết nhanh + Đánh giá sản phẩm -->
-            <div class="col-lg-7 bs-preview-pane" id="bsPreviewPane" th:with="first=${bestSellerBooks[0]}">
-                <div id="bsPreviewContent">
-                    <div class="row g-4 align-items-start">
-                        <div class="col-sm-5">
-                            <a id="bsPreviewLinkImg" th:href="@{/shop/book/{id}(id=${first.id})}"
-                               class="bs-preview-cover book-img-wrapper d-flex text-decoration-none"
-                               th:with="hasImg=${first.imageUrl != null and !first.imageUrl.isEmpty() and (#strings.startsWith(first.imageUrl, 'https://') or #strings.startsWith(first.imageUrl, 'http://') or #strings.startsWith(first.imageUrl, '/'))}">
-                                <img id="bsPreviewImg"
-                                     th:src="${hasImg ? first.imageUrl : ''}"
-                                     th:alt="${first.title}"
-                                     th:style="${hasImg ? '' : 'display:none;'}"
-                                     referrerpolicy="no-referrer"
-                                     onerror="this.style.display='none'; document.getElementById('bsPreviewFallback').style.display='';">
-                                <i id="bsPreviewFallback" class="bi bi-journal-bookmark fs-1 text-body-secondary" aria-hidden="true"
-                                   th:style="${hasImg ? 'display:none;' : ''}"></i>
-                            </a>
-                        </div>
-                        <div class="col-sm-7">
-                            <a id="bsPreviewTitle" th:href="@{/shop/book/{id}(id=${first.id})}" class="bs-preview-title d-block mb-2" th:text="${first.title}">Tên sách</a>
-
-                            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-                                <span id="bsPreviewTopRating" class="bs-rating-pill"
-                                      th:style="${first.reviewCount > 0 ? '' : 'display:none;'}">
-                                    <i class="bi bi-star-fill" aria-hidden="true"></i>
-                                    <span id="bsPreviewTopRatingVal" th:text="${first.avgRating}">5</span>
-                                </span>
-                                <span class="small text-body-secondary">
-                                    <i class="bi bi-fire text-danger me-1" aria-hidden="true"></i>
-                                    Đã bán <strong id="bsPreviewSold" th:text="${first.soldCount}">0</strong> cuốn
-                                </span>
-                                <span id="bsPreviewStock" class="small fw-semibold"
-                                      th:classappend="${first.quantity > 0 ? 'text-success' : 'text-danger'}"
-                                      th:text="${first.quantity > 0 ? 'Còn ' + first.quantity + ' cuốn' : 'Tạm hết hàng'}">Còn hàng</span>
-                            </div>
-
-                            <div class="d-flex flex-wrap gap-3 small text-body-secondary mb-3">
-                                <span><i class="bi bi-person text-danger me-1" aria-hidden="true"></i>Tác giả: <strong id="bsPreviewAuthor" class="text-body" th:text="${first.author}">Tác giả</strong></span>
-                                <span><i class="bi bi-bookmark text-danger me-1" aria-hidden="true"></i>Thể loại: <strong id="bsPreviewCategory" class="text-body" th:text="${first.categoryName}">Thể loại</strong></span>
-                            </div>
-
-                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                <span id="bsPreviewPriceFinal" class="bs-price-final"
-                                      th:text="${#strings.replace(#numbers.formatDecimal(first.quote.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">100.000 đ</span>
-                                <span id="bsPreviewPriceOld" class="bs-price-old"
-                                      th:style="${currentRealm != null and currentRealm.discountPercent > 0 ? '' : 'display:none;'}"
-                                      th:text="${#strings.replace(#numbers.formatDecimal(first.quote.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">120.000 đ</span>
-                                <span id="bsPreviewDiscount" class="bs-discount-pill"
-                                      th:style="${currentRealm != null and currentRealm.discountPercent > 0 ? '' : 'display:none;'}"
-                                      th:text="'-' + ${currentRealm != null ? currentRealm.discountPercent : 0} + '%'">-20%</span>
-                            </div>
-
-                            <p th:if="${currentRealm.discountPercent > 0}" class="small text-body-secondary">
-                                Giá ưu đãi ước tính cho một cuốn. Mức giảm thực tế được tính trên tổng tiền sách.
-                            </p>
-
-                            <form id="bsPreviewCartForm" th:action="@{/shop/cart/add}" method="post"
-                                  th:style="${first.quantity > 0 ? '' : 'display:none;'}">
-                                <input type="hidden" name="bookId" id="bsPreviewBookId" th:value="${first.id}">
+                            <form th:if="${item.quantity > 0}" th:action="@{/shop/cart/add}" method="post">
+                                <input type="hidden" name="bookId" th:value="${item.id}">
                                 <input type="hidden" name="quantity" value="1">
-                                <button type="submit" class="btn bs-add-btn w-100">
-                                    <i class="bi bi-cart-plus me-2" aria-hidden="true"></i>Thêm vào giỏ hàng
+                                <button type="submit" class="btn-cart-mini" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng">
+                                    <i class="bi bi-cart-plus"></i>
                                 </button>
                             </form>
-                            <button id="bsPreviewOutBtn" type="button" class="btn btn-secondary w-100 py-2 fw-semibold" disabled
-                                    th:style="${first.quantity > 0 ? 'display:none;' : ''}">Tạm hết hàng</button>
+                        </div>
+
+                        <div class="sold-progress" th:with="pct=${item.soldCount > 0 ? (item.soldCount * 10 > 95 ? 95 : (item.soldCount * 10 < 25 ? 25 : item.soldCount * 10)) : 20}">
+                            <div class="sold-progress-bar" th:style="|width:${pct}%;|"></div>
+                            <span class="sold-progress-label" th:text="${item.soldCount > 0 ? 'Đã bán ' + item.soldCount : 'Đang mở bán'}">Đã bán 5</span>
                         </div>
                     </div>
-
-                    <div class="bs-desc-box">
-                        <h6 class="fw-bold mb-2">Mô tả sản phẩm</h6>
-                        <p id="bsPreviewDesc" class="bs-desc-text mb-0" th:text="${first.description}">Mô tả...</p>
-                    </div>
-
-                    <!-- Thanh tổng quan Đánh giá sản phẩm -->
-                    <div class="bs-reviews-summary">
-                        <span class="fw-bold">Đánh giá sản phẩm</span>
-                        <div class="d-flex align-items-center gap-2">
-                            <span id="bsSummaryScore" class="fw-bold"
-                                  th:text="${first.reviewCount > 0 ? first.avgRating + '/5' : 'Chưa có'}">5/5</span>
-                            <span id="bsSummaryStars" class="bs-review-stars mb-0">
-                                <i th:each="s : ${#numbers.sequence(1, 5)}"
-                                   class="bi"
-                                   th:classappend="${first.reviewCount > 0 and s <= first.avgRating + 0.5 ? ' bi-star-fill' : ' bi-star text-body-secondary opacity-50'}"></i>
-                            </span>
-                            <span class="text-body-secondary small border-start ps-2" id="bsSummaryCount"
-                                  th:text="${first.reviewCount} + ' đánh giá'">0 đánh giá</span>
-                        </div>
-                    </div>
-
-                    <!-- Danh sách đánh giá của cuốn sách đang chọn -->
-                    <div id="bsPreviewReviewsList" class="mt-2"></div>
-
-                    <!-- Nút lớn Xem chi tiết sản phẩm ở cuối khung -->
-                    <a id="bsPreviewDetailBtn" th:href="@{/shop/book/{id}(id=${first.id})}" class="bs-detail-full-btn">
-                        Xem chi tiết sản phẩm
-                    </a>
-                </div>
-
-                <div id="bsPreviewEmpty" class="text-center text-body-secondary py-5" style="display: none;">
-                    <i class="bi bi-book fs-1 d-block mb-2" aria-hidden="true"></i>
-                    Chưa có sách bán chạy trong thể loại này.
                 </div>
             </div>
         </div>
     </section>
 
-    <div class="d-flex flex-wrap gap-2 mb-4 align-items-center">
-        <span class="small text-body-secondary me-1">Thể loại:</span>
-        <a th:href="${#strings.isEmpty(keyword)} ? @{/shop} : @{/shop(keyword=${keyword})}" class="btn btn-sm"
-           th:classappend="${selectedCategory == null or selectedCategory <= 0 ? 'btn-dark' : 'btn-outline-secondary'}">
-            Tất cả
-        </a>
-        <a th:each="cat : ${categories}"
-           th:href="${#strings.isEmpty(keyword)} ? @{/shop(categoryId=${cat.id})} : @{/shop(categoryId=${cat.id},keyword=${keyword})}"
-           class="btn btn-sm"
-           th:classappend="${selectedCategory == cat.id ? 'btn-dark' : 'btn-outline-secondary'}"
-           th:text="${cat.name}">
-            IT
-        </a>
-    </div>
+    <!-- 2. DANH MỤC SẢN PHẨM (LƯỚI 6 CỘT) -->
+    <section th:if="${#strings.isEmpty(keyword) and (selectedCategory == null or selectedCategory <= 0) and (currentPage == null or currentPage == 1) and categories != null and !categories.isEmpty()}"
+             class="section-card-box mb-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="fw-bold mb-0">
+                <i class="bi bi-grid-fill text-danger me-2"></i>Danh mục sản phẩm
+            </h6>
+            <a href="#catalog-section" class="small text-decoration-none">Xem kho sách →</a>
+        </div>
+        <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 g-2">
+            <div th:each="cat : ${categories}" class="col"
+                 th:with="thumbUrl=${categoryThumbs != null ? categoryThumbs[cat.id] : null}">
+                <a th:href="@{/shop#catalog-section(categoryId=${cat.id})}" class="category-tile">
+                    <div class="category-tile-icon">
+                        <img th:if="${thumbUrl != null and (#strings.startsWith(thumbUrl, 'https://') or #strings.startsWith(thumbUrl, 'http://') or #strings.startsWith(thumbUrl, '/'))}"
+                             th:src="${thumbUrl}" th:alt="${cat.name}" loading="lazy" referrerpolicy="no-referrer"
+                             onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-book'}))">
+                        <i th:unless="${thumbUrl != null and (#strings.startsWith(thumbUrl, 'https://') or #strings.startsWith(thumbUrl, 'http://') or #strings.startsWith(thumbUrl, '/'))}"
+                           class="bi bi-book"></i>
+                    </div>
+                    <span class="small fw-medium" th:text="${cat.name}">Thể loại</span>
+                </a>
+            </div>
+        </div>
+    </section>
 
-    <p th:if="${currentRealm.discountPercent > 0 and not books.empty}" class="small text-body-secondary">
-        Giá ưu đãi là ước tính cho một cuốn. Khi đặt hàng, ưu đãi được tính trên tổng tiền sách.
-    </p>
-    <div class="row g-3">
-        <div th:if="${books.empty}" class="col-12 text-center py-5">
-            <i class="bi bi-inbox fs-1 text-body-secondary d-block mb-3"></i>
-            <h6 class="text-body-secondary">Không tìm thấy cuốn sách nào phù hợp</h6>
-            <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm mt-2">Xem tất cả sách</a>
+    <!-- 3. BEST SELLERS -->
+    <section th:if="${bestSellerBooks != null and !bestSellerBooks.isEmpty()}"
+             id="bestSellersSection"
+             class="bs-section mb-4"
+             th:attr="data-discount-percent=${currentRealm != null ? currentRealm.discountPercent : 0}">
+        <div class="bs-header d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <h5 class="fw-bold mb-0">
+                <i class="bi bi-fire text-danger me-1"></i> Best Sellers
+            </h5>
         </div>
 
-        <div th:each="book : ${books}" class="col-sm-6 col-md-4 col-lg-3">
-            <div class="card h-100">
-                <a th:href="@{/shop/book/{id}(id=${book.id})}" th:aria-label="|Xem sách ${book.title}|" class="book-img-wrapper border-bottom text-decoration-none">
-                    <img th:if="${book.imageUrl != null and !book.imageUrl.isEmpty() and (#strings.startsWith(book.imageUrl, 'https://') or #strings.startsWith(book.imageUrl, 'http://') or #strings.startsWith(book.imageUrl, '/'))}" th:src="@{${book.imageUrl}}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
-                    <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Chưa có bìa</span>
-                </a>
+        <div class="bs-tabs-bar position-relative d-flex align-items-center mb-3">
+            <div class="bs-tabs-scroll d-flex gap-2 overflow-auto flex-grow-1" id="bsTabsScroll" role="tablist">
+                <button type="button" class="bs-tab-btn active" data-bs-cat="all" role="tab" aria-selected="true">Tất cả</button>
+                <button th:each="cat : ${categories}"
+                        type="button"
+                        class="bs-tab-btn"
+                        th:attr="data-bs-cat=${cat.id}"
+                        th:text="${cat.name}"
+                        role="tab"
+                        aria-selected="false">Thể loại</button>
+            </div>
+            <button type="button" class="bs-tab-next-btn btn btn-sm btn-outline-secondary ms-2" id="bsTabNextBtn" aria-label="Xem thêm thể loại">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        </div>
 
-                <div class="card-body d-flex flex-column p-3">
-                    <div class="mb-2">
-                        <span class="badge border text-body fw-normal"
-                              th:text="${book.categories != null ? book.categories.name : 'Khác'}">IT</span>
-                    </div>
-
-                    <a th:href="@{/shop/book/{id}(id=${book.id})}" class="fw-semibold text-truncate mb-1 text-decoration-none text-body" th:title="${book.title}" th:text="${book.title}">Tên cuốn sách</a>
-                    <small class="text-body-secondary mb-2 text-truncate" th:text="${book.author != null ? book.author : 'Chưa rõ tác giả'}">Tác giả</small>
-
-                    <div class="mt-auto pt-2 border-top">
-                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-1 mb-2"
-                             th:with="price=${productPrices[book.id]}">
-                            <div th:if="${price.discountPercent > 0}">
-                                <div class="d-flex align-items-center gap-1 flex-wrap">
-                                    <span class="fw-bold text-danger" data-offer-price
-                                          th:text="${#strings.replace(#numbers.formatDecimal(price.finalAmount, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">112.500 đ</span>
-                                    <span class="badge" th:classappend="${currentRealm.badgeClass}" data-offer-percent
-                                          th:text="'−' + ${price.discountPercent} + '%'">−25%</span>
-                                </div>
-                                <small class="text-body-secondary d-block">Giá gốc
-                                    <s data-original-price th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">150.000 đ</s>
-                                </small>
+        <div class="row g-3">
+            <!-- Cột trái: Top 5 -->
+            <div class="col-lg-5">
+                <div class="bs-rank-list" id="bsRankList">
+                    <div th:each="item, stat : ${bestSellerBooks}"
+                         class="bs-rank-item"
+                         th:classappend="${stat.index == 0 ? ' active' : ''}"
+                         th:style="${stat.index >= 5 ? 'display:none;' : ''}"
+                         role="button"
+                         tabindex="0"
+                         th:attr="data-book-id=${item.id},
+                                  data-category-id=${item.categoryId},
+                                  data-title=${item.title},
+                                  data-author=${item.author},
+                                  data-category-name=${item.categoryName},
+                                  data-price=${item.price},
+                                  data-quantity=${item.quantity},
+                                  data-sold-count=${item.soldCount},
+                                  data-avg-rating=${item.avgRating},
+                                  data-review-count=${item.reviewCount},
+                                  data-image-url=${item.imageUrl},
+                                  data-description=${item.description}">
+                        <div class="bs-rank-num" th:classappend="${stat.index < 3 ? ' top-3' : ''}" th:text="${stat.index + 1}">1</div>
+                        <div class="bs-rank-thumb">
+                            <img th:if="${item.imageUrl != null and !item.imageUrl.isEmpty() and (#strings.startsWith(item.imageUrl, 'https://') or #strings.startsWith(item.imageUrl, 'http://') or #strings.startsWith(item.imageUrl, '/'))}"
+                                 th:src="${item.imageUrl}" th:alt="${item.title}" loading="lazy" referrerpolicy="no-referrer"
+                                 onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'bi bi-journal-bookmark fs-4 text-body-secondary'}))">
+                            <i th:unless="${item.imageUrl != null and !item.imageUrl.isEmpty() and (#strings.startsWith(item.imageUrl, 'https://') or #strings.startsWith(item.imageUrl, 'http://') or #strings.startsWith(item.imageUrl, '/'))}"
+                               class="bi bi-journal-bookmark fs-4 text-body-secondary"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <span class="bs-rank-badge" th:classappend="${stat.index < 3 ? ' top-3' : ''}">
+                                <i class="bi bi-fire"></i> <span class="bs-top-label" th:text="'Top ' + ${stat.index + 1}">Top 1</span>
+                            </span>
+                            <div class="bs-rank-title text-body text-truncate" th:text="${item.title}">Tên sách</div>
+                            <div class="small text-body-secondary d-flex align-items-center gap-2">
+                                <span th:if="${item.reviewCount > 0}" class="text-warning fw-semibold">
+                                    <i class="bi bi-star-fill"></i> <span th:text="${item.avgRating}">5.0</span>
+                                </span>
+                                <span th:text="'Đã bán ' + ${item.soldCount} + ' cuốn'">Đã bán 0 cuốn</span>
                             </div>
-                            <span th:unless="${price.discountPercent > 0}" class="fw-semibold text-danger" data-original-price
-                                  th:text="${#strings.replace(#numbers.formatDecimal(price.subtotal, 1, 'POINT', 2, 'COMMA'), ',00', '')} + ' đ'">150.000 đ</span>
-
-                            <small th:if="${book.quantity > 0}" class="text-body-secondary text-nowrap"><i class="bi bi-check-circle"></i> Còn hàng</small>
-                            <small th:if="${book.quantity <= 0}" class="text-body-secondary text-nowrap"><i class="bi bi-x-circle"></i> Hết hàng</small>
                         </div>
 
-                        <div class="d-flex gap-2">
-                            <a th:href="@{/shop/book/{id}(id=${book.id})}" class="btn btn-outline-secondary btn-sm w-50">
-                                Chi tiết
-                            </a>
-                            <form th:if="${book.quantity > 0}" th:action="@{/shop/cart/add}" method="post" class="w-50">
-                                <input type="hidden" name="bookId" th:value="${book.id}">
+                        <!-- Nguồn đánh giá ẩn cho JS đồng bộ sang cột phải -->
+                        <div class="bs-review-source d-none">
+                            <div th:if="${item.reviews == null or item.reviews.isEmpty()}" class="small text-body-secondary fst-italic py-2">
+                                Chưa có đánh giá nào cho cuốn sách này.
+                            </div>
+                            <div th:each="rv : ${item.reviews}" class="py-2 border-bottom">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <div>
+                                        <strong class="small" th:text="${rv.reviewerName}">Độc giả</strong>
+                                        <span class="small text-body-secondary ms-2" th:text="${rv.dateText}">01/01/2026</span>
+                                    </div>
+                                    <span class="small text-warning">
+                                        <i th:each="s : ${#numbers.sequence(1, 5)}"
+                                           class="bi"
+                                           th:classappend="${s <= rv.rating ? 'bi-star-fill' : 'bi-star text-body-secondary opacity-50'}"></i>
+                                    </span>
+                                </div>
+                                <p class="small mb-1 bs-review-text clamped" th:text="'“' + ${rv.content} + '”'">Nội dung</p>
+                                <button th:if="${rv.content != null and #strings.length(rv.content) > 110}" type="button" class="btn btn-link btn-sm p-0 text-decoration-none bs-see-more-btn">Xem thêm</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="bsEmptyListMsg" class="p-4 text-center text-body-secondary small" style="display:none;">
+                        Không có đầu sách nào thuộc thể loại này.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Chi tiết cuốn đang chọn -->
+            <div class="col-lg-7">
+                <div class="bs-preview-pane" id="bsPreviewPane">
+                    <div id="bsPreviewContent">
+                        <div class="row g-4 align-items-start">
+                            <div class="col-sm-5">
+                                <a id="bsPreviewLinkImg" th:href="@{/shop/book/{id}(id=${bestSellerBooks[0].id})}"
+                                   class="bs-preview-cover book-img-wrapper rounded border d-flex text-decoration-none">
+                                    <img id="bsPreviewImg" alt="Cover" loading="lazy" referrerpolicy="no-referrer" style="display:none;">
+                                    <i id="bsPreviewFallback" class="bi bi-journal-bookmark fs-1 text-body-secondary"></i>
+                                </a>
+                            </div>
+                            <div class="col-sm-7">
+                                <a id="bsPreviewTitle" th:href="@{/shop/book/{id}(id=${bestSellerBooks[0].id})}"
+                                   class="bs-preview-title d-block fw-bold fs-5 text-decoration-none text-body mb-2"
+                                   th:text="${bestSellerBooks[0].title}">Tên sách</a>
+
+                                <div class="d-flex flex-wrap align-items-center gap-3 mb-2 small">
+                                    <span id="bsPreviewTopRating" class="badge text-bg-warning" style="display:none;">
+                                        <i class="bi bi-star-fill me-1"></i><span id="bsPreviewTopRatingVal">5</span>
+                                    </span>
+                                    <span class="text-body-secondary">
+                                        <i class="bi bi-fire text-danger me-1"></i>Đã bán <strong id="bsPreviewSold">0</strong> cuốn
+                                    </span>
+                                    <span id="bsPreviewStock" class="fw-semibold text-success">Còn hàng</span>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-3 small text-body-secondary mb-3">
+                                    <span><i class="bi bi-person text-danger me-1"></i>Tác giả: <strong id="bsPreviewAuthor" class="text-body"></strong></span>
+                                    <span><i class="bi bi-bookmark text-danger me-1"></i>Thể loại: <strong id="bsPreviewCategory" class="text-body"></strong></span>
+                                </div>
+
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span id="bsPreviewPriceFinal" class="bs-price-final fs-4 fw-bold text-danger"></span>
+                                    <span id="bsPreviewPriceOld" class="bs-price-old text-body-secondary text-decoration-line-through" style="display:none;"></span>
+                                    <span id="bsPreviewDiscount" class="bs-discount-pill badge bg-danger" style="display:none;"></span>
+                                </div>
+                                <p th:if="${currentRealm != null and currentRealm.discountPercent > 0}"
+                                   class="small text-body-secondary mb-3">
+                                    Giá ưu đãi ước tính cho một cuốn. Mức giảm thực tế được tính trên tổng tiền sách.
+                                </p>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    <form id="bsPreviewCartForm" th:action="@{/shop/cart/add}" method="post" class="flex-grow-1">
+                                        <input type="hidden" name="bookId" id="bsPreviewBookId" th:value="${bestSellerBooks[0].id}">
+                                        <input type="hidden" name="quantity" value="1">
+                                        <button type="submit" class="btn btn-danger w-100 fw-semibold">
+                                            <i class="bi bi-cart-plus me-2"></i>Thêm vào giỏ hàng
+                                        </button>
+                                    </form>
+                                    <button id="bsPreviewOutBtn" type="button" class="btn btn-secondary flex-grow-1 fw-semibold" disabled style="display:none;">
+                                        Tạm hết hàng
+                                    </button>
+                                    <a id="bsPreviewDetailBtn" th:href="@{/shop/book/{id}(id=${bestSellerBooks[0].id})}"
+                                       class="btn btn-outline-secondary d-inline-flex align-items-center px-3">
+                                        Chi tiết
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bs-desc-box mt-4 pt-3 border-top">
+                            <h6 class="fw-bold mb-2">Mô tả sản phẩm</h6>
+                            <p id="bsPreviewDesc" class="small text-body-secondary mb-3"></p>
+
+                            <div class="d-flex flex-wrap align-items-center justify-content-between bg-body-tertiary rounded px-3 py-2 mb-2">
+                                <span class="fw-semibold small">Đánh giá sản phẩm</span>
+                                <div class="d-flex align-items-center gap-2 small">
+                                    <strong id="bsSummaryScore">Chưa có</strong>
+                                    <span id="bsSummaryStars" class="text-warning"></span>
+                                    <span id="bsSummaryCount" class="text-body-secondary">0 đánh giá</span>
+                                </div>
+                            </div>
+                            <div id="bsPreviewReviewsList"></div>
+                        </div>
+                    </div>
+
+                    <div id="bsPreviewEmpty" class="text-center text-body-secondary py-5" style="display:none;">
+                        <i class="bi bi-book fs-1 d-block mb-2"></i>
+                        Chưa có sách bán chạy trong thể loại này.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. XU HƯỚNG MUA SẮM (2 TAB: XU HƯỚNG & SÁCH MỚI) -->
+    <section th:if="${#strings.isEmpty(keyword) and (selectedCategory == null or selectedCategory <= 0) and (currentPage == null or currentPage == 1) and trendingBooks != null and !trendingBooks.isEmpty()}"
+             id="trendSection"
+             class="section-card-box mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-2 mb-3">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-graph-up-arrow text-danger me-2"></i>Xu hướng mua sắm
+                </h6>
+                <div class="d-flex gap-1">
+                    <button type="button" class="trend-tab-btn active" data-trend-target="trendTabHot">Xu hướng theo ngày</button>
+                    <button type="button" class="trend-tab-btn" data-trend-target="trendTabNew">Sách mới cập nhật</button>
+                </div>
+            </div>
+            <a href="#catalog-section" class="small fw-semibold text-decoration-none">
+                Xem tất cả <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+
+        <!-- Tab 1: Xu hướng -->
+        <div id="trendTabHot" class="trend-pane row row-cols-2 row-cols-md-4 g-3">
+            <div th:each="item : ${trendingBooks}" class="col"
+                 th:with="hasDiscount=${currentRealm != null and currentRealm.discountPercent > 0},
+                          finalPrice=${hasDiscount ? (item.price * (100 - currentRealm.discountPercent) / 100.0) : item.price}">
+                <div class="card h-100">
+                    <a th:href="@{/shop/book/{id}(id=${item.id})}" class="book-img-wrapper border-bottom text-decoration-none" style="height: 180px;">
+                        <img th:if="${item.imageUrl != null and !item.imageUrl.isEmpty() and (#strings.startsWith(item.imageUrl, 'https://') or #strings.startsWith(item.imageUrl, 'http://') or #strings.startsWith(item.imageUrl, '/'))}"
+                             th:src="${item.imageUrl}" th:alt="${item.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                        <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark"></i> Chưa có bìa</span>
+                    </a>
+                    <div class="card-body d-flex flex-column p-3">
+                        <a th:href="@{/shop/book/{id}(id=${item.id})}" class="fw-semibold text-truncate text-decoration-none text-body small mb-1"
+                           th:title="${item.title}" th:text="${item.title}">Tên sách</a>
+                        <small class="text-body-secondary text-truncate mb-2" th:text="${item.author}">Tác giả</small>
+                        <div class="d-flex align-items-center justify-content-between mt-auto">
+                            <span class="fw-bold text-danger"
+                                  th:text="${#numbers.formatDecimal(finalPrice, 1, 'POINT', 0, 'COMMA') + ' đ'}">90.000 đ</span>
+                            <form th:if="${item.quantity > 0}" th:action="@{/shop/cart/add}" method="post">
+                                <input type="hidden" name="bookId" th:value="${item.id}">
                                 <input type="hidden" name="quantity" value="1">
-                                <button type="submit" class="btn btn-dark btn-sm w-100">
-                                    <i class="bi bi-plus-circle"></i> Thêm
+                                <button type="submit" class="btn-cart-mini" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng">
+                                    <i class="bi bi-cart-plus"></i>
                                 </button>
                             </form>
-                            <button th:if="${book.quantity <= 0}" class="btn btn-outline-secondary btn-sm w-50" disabled>
-                                Hết hàng
-                            </button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-</div>
 
-<footer class="xian-footer mt-5 py-4 text-center text-body-secondary small">
+        <!-- Tab 2: Sách mới -->
+        <div id="trendTabNew" class="trend-pane row row-cols-2 row-cols-md-4 g-3" style="display:none;">
+            <div th:each="item : ${newArrivalBooks}" class="col"
+                 th:with="hasDiscount=${currentRealm != null and currentRealm.discountPercent > 0},
+                          finalPrice=${hasDiscount ? (item.price * (100 - currentRealm.discountPercent) / 100.0) : item.price}">
+                <div class="card h-100">
+                    <a th:href="@{/shop/book/{id}(id=${item.id})}" class="book-img-wrapper border-bottom text-decoration-none" style="height: 180px;">
+                        <img th:if="${item.imageUrl != null and !item.imageUrl.isEmpty() and (#strings.startsWith(item.imageUrl, 'https://') or #strings.startsWith(item.imageUrl, 'http://') or #strings.startsWith(item.imageUrl, '/'))}"
+                             th:src="${item.imageUrl}" th:alt="${item.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                        <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark"></i> Chưa có bìa</span>
+                    </a>
+                    <div class="card-body d-flex flex-column p-3">
+                        <a th:href="@{/shop/book/{id}(id=${item.id})}" class="fw-semibold text-truncate text-decoration-none text-body small mb-1"
+                           th:title="${item.title}" th:text="${item.title}">Tên sách</a>
+                        <small class="text-body-secondary text-truncate mb-2" th:text="${item.author}">Tác giả</small>
+                        <div class="d-flex align-items-center justify-content-between mt-auto">
+                            <span class="fw-bold text-danger"
+                                  th:text="${#numbers.formatDecimal(finalPrice, 1, 'POINT', 0, 'COMMA') + ' đ'}">90.000 đ</span>
+                            <form th:if="${item.quantity > 0}" th:action="@{/shop/cart/add}" method="post">
+                                <input type="hidden" name="bookId" th:value="${item.id}">
+                                <input type="hidden" name="quantity" value="1">
+                                <button type="submit" class="btn-cart-mini" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng">
+                                    <i class="bi bi-cart-plus"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. KHO SÁCH TỔNG + LỌC THỂ LOẠI + SẮP XẾP + PHÂN TRANG -->
+    <section id="catalog-section" class="section-card-box">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-3 mb-3">
+            <div>
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-collection text-danger me-2"></i>Kho sách Tàng Kinh Các
+                    <span class="badge text-bg-secondary ms-1" th:text="${(totalBooks != null ? totalBooks : books.size()) + ' cuốn'}">0 cuốn</span>
+                </h6>
+            </div>
+
+            <!-- Sắp xếp -->
+            <form th:action="@{/shop}" method="get" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="keyword" th:value="${keyword}" th:if="${keyword != null and !keyword.isEmpty()}">
+                <input type="hidden" name="categoryId" th:value="${selectedCategory}" th:if="${selectedCategory != null and selectedCategory > 0}">
+                <label for="sortSelect" class="small text-body-secondary text-nowrap">Sắp xếp:</label>
+                <select id="sortSelect" name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="default" th:selected="${sort == null or sort == 'default'}">Mặc định</option>
+                    <option value="newest" th:selected="${sort == 'newest'}">Mới nhất</option>
+                    <option value="price_asc" th:selected="${sort == 'price_asc'}">Giá thấp đến cao</option>
+                    <option value="price_desc" th:selected="${sort == 'price_desc'}">Giá cao đến thấp</option>
+                </select>
+            </form>
+        </div>
+
+        <!-- Thanh lọc thể loại -->
+        <div class="d-flex flex-wrap gap-2 mb-4 align-items-center">
+            <span class="small text-body-secondary me-1">Thể loại:</span>
+            <a th:href="|@{/shop(keyword=${keyword}, sort=${sort})}#catalog-section|"
+               class="btn btn-sm"
+               th:classappend="${selectedCategory == null or selectedCategory <= 0 ? 'btn-dark' : 'btn-outline-secondary'}">
+                Tất cả
+            </a>
+            <a th:each="cat : ${categories}"
+               th:href="|@{/shop(keyword=${keyword}, categoryId=${cat.id}, sort=${sort})}#catalog-section|"
+               class="btn btn-sm"
+               th:classappend="${selectedCategory == cat.id ? 'btn-dark' : 'btn-outline-secondary'}"
+               th:text="${cat.name}">
+                Thể loại
+            </a>
+        </div>
+
+        <!-- Lưới sách -->
+        <div class="row g-3">
+            <div th:if="${books == null or books.isEmpty()}" class="col-12 text-center py-5">
+                <i class="bi bi-inbox fs-1 text-body-secondary d-block mb-3"></i>
+                <h6 class="text-body-secondary">Không tìm thấy cuốn sách nào phù hợp</h6>
+                <a th:href="@{/shop}" class="btn btn-outline-secondary btn-sm mt-2">Xem tất cả sách</a>
+            </div>
+
+            <div th:each="book : ${books}" class="col-sm-6 col-md-4 col-lg-3"
+                 th:with="hasDiscount=${currentRealm != null and currentRealm.discountPercent > 0},
+                          finalPrice=${hasDiscount ? (book.price * (100 - currentRealm.discountPercent) / 100.0) : book.price}">
+                <div class="card h-100">
+                    <a th:href="@{/shop/book/{id}(id=${book.id})}" class="book-img-wrapper border-bottom text-decoration-none">
+                        <img th:if="${book.imageUrl != null and !book.imageUrl.isEmpty() and (#strings.startsWith(book.imageUrl, 'https://') or #strings.startsWith(book.imageUrl, 'http://') or #strings.startsWith(book.imageUrl, '/'))}"
+                             th:src="${book.imageUrl}" th:alt="${book.title}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                        <span class="xian-cover-placeholder"><i class="bi bi-journal-bookmark"></i> Chưa có bìa</span>
+                    </a>
+
+                    <div class="card-body d-flex flex-column p-3">
+                        <div class="mb-2">
+                            <span class="badge border text-body fw-normal"
+                                  th:text="${book.categories != null ? book.categories.name : 'Khác'}">Thể loại</span>
+                        </div>
+
+                        <a th:href="@{/shop/book/{id}(id=${book.id})}"
+                           class="fw-semibold text-truncate mb-1 text-decoration-none text-body"
+                           th:title="${book.title}" th:text="${book.title}">Tên cuốn sách</a>
+                        <small class="text-body-secondary mb-2 text-truncate"
+                               th:text="${book.author != null ? book.author : 'Chưa rõ tác giả'}">Tác giả</small>
+
+                        <div class="mt-auto pt-2 border-top">
+                            <div class="d-flex justify-content-between align-items-end mb-2">
+                                <div>
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <span class="fw-bold text-danger"
+                                              th:text="${#numbers.formatDecimal(finalPrice, 1, 'POINT', 0, 'COMMA') + ' đ'}">150.000 đ</span>
+                                        <span th:if="${hasDiscount}"
+                                              class="badge bg-danger" style="font-size: 0.65rem;"
+                                              th:text="'-' + ${currentRealm.discountPercent} + '%'">-15%</span>
+                                    </div>
+                                    <small th:if="${hasDiscount}"
+                                           class="text-body-secondary text-decoration-line-through d-block" style="font-size: 0.72rem;"
+                                           th:text="${#numbers.formatDecimal(book.price, 1, 'POINT', 0, 'COMMA') + ' đ'}">180.000 đ</small>
+                                </div>
+                                <small th:if="${book.quantity > 0}" class="text-success"><i class="bi bi-check-circle"></i> Còn hàng</small>
+                                <small th:if="${book.quantity <= 0}" class="text-body-secondary"><i class="bi bi-x-circle"></i> Hết hàng</small>
+                            </div>
+
+                            <div class="d-flex gap-2 align-items-center">
+                                <a th:href="@{/shop/book/{id}(id=${book.id})}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                                    Chi tiết
+                                </a>
+                                <form th:if="${book.quantity > 0}" th:action="@{/shop/cart/add}" method="post">
+                                    <input type="hidden" name="bookId" th:value="${book.id}">
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button type="submit" class="btn-cart-mini" title="Thêm vào giỏ hàng" aria-label="Thêm vào giỏ hàng">
+                                        <i class="bi bi-cart-plus"></i>
+                                    </button>
+                                </form>
+                                <button th:if="${book.quantity <= 0}" class="btn btn-outline-secondary btn-sm" disabled>
+                                    Hết
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Phân trang -->
+        <nav th:if="${totalPages != null and totalPages > 1}" aria-label="Phân trang kho sách" class="mt-4">
+            <ul class="pagination pagination-sm justify-content-center mb-0">
+                <li class="page-item" th:classappend="${currentPage <= 1 ? 'disabled' : ''}">
+                    <a class="page-link"
+                       th:href="|@{/shop(keyword=${keyword}, categoryId=${selectedCategory}, sort=${sort}, page=${currentPage - 1})}#catalog-section|">«</a>
+                </li>
+                <li th:each="p : ${#numbers.sequence(1, totalPages)}"
+                    class="page-item"
+                    th:classappend="${p == currentPage ? 'active' : ''}">
+                    <a class="page-link"
+                       th:href="|@{/shop(keyword=${keyword}, categoryId=${selectedCategory}, sort=${sort}, page=${p})}#catalog-section|"
+                       th:text="${p}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${currentPage >= totalPages ? 'disabled' : ''}">
+                    <a class="page-link"
+                       th:href="|@{/shop(keyword=${keyword}, categoryId=${selectedCategory}, sort=${sort}, page=${currentPage + 1})}#catalog-section|">»</a>
+                </li>
+            </ul>
+        </nav>
+    </section>
+</main>
+
+<!-- Footer -->
+<footer class="bookstore-footer">
     <div class="container">
-        <p class="mb-1 fw-semibold text-body xian-serif-title">
-            <i class="bi bi-book-half text-warning me-1"></i> Tàng Kinh Các — BookStore
-        </p>
-        <p class="mb-0">Vạn quyển kỳ thư • Hệ thống nhà sách trực tuyến Spring Boot & SQL Server</p>
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="fw-bold fs-5 mb-2">
+                    <i class="bi bi-book-half text-danger me-1"></i> BookStore — Tàng Kinh Các
+                </div>
+                <p class="text-body-secondary mb-2">
+                    Nhà sách trực tuyến hiện đại tích hợp hệ thống ưu đãi Cảnh giới thành viên, diễn đàn đánh giá sách và trợ lý AI tư vấn 24/7.
+                </p>
+                <div class="small text-body-secondary">
+                    <div><i class="bi bi-geo-alt me-1"></i> Hà Nội, Việt Nam</div>
+                    <div><i class="bi bi-envelope me-1"></i> hotro@bookstore.vn</div>
+                    <div><i class="bi bi-telephone me-1"></i> 1900 636 467</div>
+                </div>
+            </div>
+
+            <div class="col-6 col-lg-2">
+                <h6 class="fw-bold mb-2">Dịch vụ</h6>
+                <ul class="list-unstyled d-flex flex-column gap-1 mb-0">
+                    <li><a th:href="@{/shop}">Kho sách tổng hợp</a></li>
+                    <li><a th:href="@{/forum}">Diễn đàn độc giả</a></li>
+                    <li><a th:href="@{/account}">Ưu đãi Cảnh giới</a></li>
+                    <li><a th:href="@{/shop/history}">Lịch sử đã xem</a></li>
+                </ul>
+            </div>
+
+            <div class="col-6 col-lg-3">
+                <h6 class="fw-bold mb-2">Hỗ trợ khách hàng</h6>
+                <ul class="list-unstyled d-flex flex-column gap-1 mb-0">
+                    <li><a th:href="@{/shop/cart}">Giỏ hàng & Thanh toán</a></li>
+                    <li><a th:href="@{/shop/my-orders}">Tra cứu đơn hàng</a></li>
+                    <li><span class="text-body-secondary">Chính sách đổi trả trong 7 ngày</span></li>
+                    <li><span class="text-body-secondary">Miễn phí vận chuyển theo Cảnh giới</span></li>
+                </ul>
+            </div>
+
+            <div class="col-lg-3">
+                <h6 class="fw-bold mb-2">Tài khoản</h6>
+                <ul class="list-unstyled d-flex flex-column gap-1 mb-0">
+                    <li><a th:href="@{/login}">Đăng nhập</a></li>
+                    <li><a th:href="@{/register}">Đăng ký thành viên</a></li>
+                    <li><a th:href="@{/account}">Thông tin tài khoản</a></li>
+                    <li><a href="#bestSellersSection">Bảng xếp hạng Best Sellers</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <hr class="my-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center small text-body-secondary">
+            <span>© 2026 BookStore — Tàng Kinh Các. All rights reserved.</span>
+            <span>Spring Boot • Thymeleaf • Gemini AI Assistant</span>
+        </div>
     </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/realm-effects.js}"></script>
+<script th:src="@{/js/cart-ajax.js}"></script>
+<script th:src="@{/js/ai-chat.js}"></script>
+
 <script>
+    // 1. Best Sellers (lọc theo thể loại + xem chi tiết & đánh giá)
     (function () {
         const section = document.getElementById('bestSellersSection');
         if (!section) return;
@@ -527,6 +949,9 @@
         const summaryStars = document.getElementById('bsSummaryStars');
         const summaryCount = document.getElementById('bsSummaryCount');
         const reviewsListEl = document.getElementById('bsPreviewReviewsList');
+
+        const formatMoney = (amount) =>
+            Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
 
         const isSafeUrl = (url) =>
             typeof url === 'string' &&
@@ -564,11 +989,12 @@
             const d = itemEl.dataset;
             const id = d.bookId;
             const title = d.title || '';
+            const price = parseFloat(d.price || '0');
             const qty = parseInt(d.quantity || '0', 10);
             const avgRating = parseFloat(d.avgRating || '0');
             const reviewCount = parseInt(d.reviewCount || '0', 10);
             const url = d.imageUrl || '';
-            const detailUrl = d.detailUrl;
+            const detailUrl = '/shop/book/' + id;
 
             previewLinkImg.href = detailUrl;
             previewTitle.href = detailUrl;
@@ -592,9 +1018,7 @@
             summaryCount.textContent = reviewCount + ' đánh giá';
 
             const sourceReviews = itemEl.querySelector('.bs-review-source');
-            reviewsListEl.replaceChildren(...(sourceReviews
-                ? Array.from(sourceReviews.children, review => review.cloneNode(true))
-                : []));
+            reviewsListEl.innerHTML = sourceReviews ? sourceReviews.innerHTML : '';
             bindSeeMoreButtons();
 
             if (isSafeUrl(url)) {
@@ -621,10 +1045,18 @@
                 previewOutBtn.style.display = '';
             }
 
-            previewPriceFinal.textContent = d.offerPrice;
-            previewPriceOld.textContent = d.originalPrice;
-            previewPriceOld.style.display = discountPercent > 0 ? '' : 'none';
-            previewDiscount.style.display = discountPercent > 0 ? '' : 'none';
+            if (discountPercent > 0) {
+                const finalPrice = Math.max(0, Math.round(price * (100 - discountPercent) / 100));
+                previewPriceFinal.textContent = formatMoney(finalPrice);
+                previewPriceOld.textContent = formatMoney(price);
+                previewPriceOld.style.display = '';
+                previewDiscount.textContent = '-' + discountPercent + '%';
+                previewDiscount.style.display = '';
+            } else {
+                previewPriceFinal.textContent = formatMoney(price);
+                previewPriceOld.style.display = 'none';
+                previewDiscount.style.display = 'none';
+            }
         };
 
         const applyFilter = (categoryId) => {
@@ -697,7 +1129,22 @@
             updatePreview(allItems[0]);
         }
     })();
-</script>
 
+    // 2. Chuyển tab Xu hướng mua sắm
+    (function () {
+        const btns = document.querySelectorAll('.trend-tab-btn');
+        const panes = document.querySelectorAll('.trend-pane');
+        btns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                btns.forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                const targetId = btn.dataset.trendTarget;
+                panes.forEach((p) => {
+                    p.style.display = p.id === targetId ? '' : 'none';
+                });
+            });
+        });
+    })();
+</script>
 </body>
 </html>
