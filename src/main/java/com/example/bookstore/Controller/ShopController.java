@@ -19,6 +19,7 @@ import com.example.bookstore.Service.OrdersService;
 import com.example.bookstore.Service.OrderRejectedException;
 import com.example.bookstore.Service.OrderPricing;
 import org.springframework.web.util.WebUtils;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -40,6 +41,7 @@ import java.time.format.DateTimeFormatter;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.*;
 
 import static com.example.bookstore.Controller.LoginController.ORDER_CANCEL_TOKEN;
@@ -355,26 +357,75 @@ public class ShopController {
         return "History";
     }
 
-    @PostMapping("/cart/add")
-    public String addToCart(@RequestParam("bookId") Integer bookId,
-                            @RequestParam(value = "quantity", defaultValue = "1") int quantity,
-                            HttpSession session, RedirectAttributes messages) {
+    private record AddToCartResult(boolean success, String message) {}
+
+    /** Logic thêm sách vào giỏ dùng chung cho form thường và cho yêu cầu AJAX. */
+    private AddToCartResult addBookToCart(Integer bookId, int quantity, HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
             Map<Integer, Integer> cart = getCartFromSession(session);
             Books book = bookId > 0 ? booksService.getById(bookId) : null;
             if (quantity <= 0 || book == null) {
-                messages.addFlashAttribute("errorMessage", "Sách hoặc số lượng không hợp lệ.");
-            } else {
-                long requested = (long) cart.getOrDefault(bookId, 0) + quantity;
-                if (requested > book.getQuantity()) {
-                    messages.addFlashAttribute("errorMessage", "Sách “" + book.getTitle() + "” chỉ còn " + book.getQuantity() + " cuốn.");
-                } else {
-                    cart.put(bookId, (int) requested);
-                    messages.addFlashAttribute("successMessage", "Đã thêm “" + book.getTitle() + "” vào giỏ.");
-                }
+                return new AddToCartResult(false, "Sách hoặc số lượng không hợp lệ.");
             }
+            long requested = (long) cart.getOrDefault(bookId, 0) + quantity;
+            if (requested > book.getQuantity()) {
+                return new AddToCartResult(false, "Sách “" + book.getTitle() + "” chỉ còn " + book.getQuantity() + " cuốn.");
+            }
+            cart.put(bookId, (int) requested);
+            return new AddToCartResult(true, "Đã thêm “" + book.getTitle() + "” vào giỏ.");
         }
-        return "redirect:/shop/cart";
+    }
+
+    /** Dự phòng khi trình duyệt không chạy JavaScript: gửi form thường rồi quay lại trang đang xem. */
+    @PostMapping("/cart/add")
+    public String addToCart(@RequestParam("bookId") Integer bookId,
+                            @RequestParam(value = "quantity", defaultValue = "1") int quantity,
+                            HttpServletRequest request, HttpSession session, RedirectAttributes messages) {
+        AddToCartResult result = addBookToCart(bookId, quantity, session);
+        messages.addFlashAttribute(result.success() ? "successMessage" : "errorMessage", result.message());
+        // Ở lại trang đang xem để khách tiếp tục chọn sách; chỉ mở giỏ khi bấm vào biểu tượng giỏ hàng.
+        return "redirect:" + returnPathAfterAddToCart(request);
+    }
+
+    /** Thêm vào giỏ bằng AJAX: không tải lại trang, trả về thông báo và số sách trong giỏ. */
+    @PostMapping("/cart/add-ajax")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> addToCartAjax(@RequestParam("bookId") Integer bookId,
+                                                             @RequestParam(value = "quantity", defaultValue = "1") int quantity,
+                                                             HttpSession session) {
+        AddToCartResult result = addBookToCart(bookId, quantity, session);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", result.success());
+        body.put("message", result.message());
+        body.put("cartCount", getCartItemCount(session));
+        return ResponseEntity.ok(body);
+    }
+
+    /**
+     * Lấy lại đường dẫn trang khách vừa bấm "Thêm vào giỏ" (từ header Referer), giữ nguyên bộ lọc và trang.
+     * Chỉ chấp nhận trang cùng host và nằm dưới /shop (trừ giỏ hàng và thanh toán), tránh chuyển hướng ra ngoài.
+     */
+    private String returnPathAfterAddToCart(HttpServletRequest request) {
+        String fallback = "/shop";
+        String referer = request.getHeader("Referer");
+        if (referer == null || referer.isBlank()) {
+            return fallback;
+        }
+        try {
+            URI uri = URI.create(referer.trim());
+            if (uri.getHost() != null && !uri.getHost().equalsIgnoreCase(request.getServerName())) {
+                return fallback;
+            }
+            String path = uri.getRawPath();
+            if (path == null || !(path.equals("/shop") || path.startsWith("/shop/"))
+                    || path.startsWith("/shop/cart") || path.startsWith("/shop/checkout")) {
+                return fallback;
+            }
+            String query = uri.getRawQuery();
+            return query == null || query.isBlank() ? path : path + "?" + query;
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
     }
 
     @GetMapping("/cart")
