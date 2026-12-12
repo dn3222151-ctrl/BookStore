@@ -32,6 +32,9 @@ public class LoginServiceServiceImpl implements LoginService {
         }
         Optional<User> userOpt = userRepository.findByUsername(username.trim());
         if (userOpt.isPresent() && userOpt.get().getPassword().equals(password.trim())) {
+            if (!userOpt.get().isActive()) {
+                return "Tài khoản đã bị khóa";
+            }
             return "Đăng nhập thành công";
         }
         return "Tài khoản hoặc mật khẩu không đúng";
@@ -43,6 +46,7 @@ public class LoginServiceServiceImpl implements LoginService {
                 || loginRequest.getUsername().trim().isEmpty() || loginRequest.getPassword().trim().isEmpty()) {
             return new LoginReponse(false, "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!", null);
         }
+
 
         String username = loginRequest.getUsername().trim();
         String password = loginRequest.getPassword().trim();
@@ -56,7 +60,9 @@ public class LoginServiceServiceImpl implements LoginService {
         if (!user.getPassword().equals(password)) {
             return new LoginReponse(false, "Mật khẩu không chính xác!", null);
         }
-
+        if (!user.isActive()) {
+            return new LoginReponse(false, "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên!", null);
+        }
         // Ghi lại lịch sử đăng nhập vào bảng login_history
         try {
             Login history = new Login();
