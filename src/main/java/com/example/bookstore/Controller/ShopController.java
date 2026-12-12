@@ -419,7 +419,7 @@ public class ShopController {
             }
             String path = uri.getRawPath();
             if (path == null || !(path.equals("/shop") || path.startsWith("/shop/"))
-                    || path.startsWith("/shop/cart") || path.startsWith("/shop/checkout")) {
+                    || path.startsWith("/shop/checkout")) {
                 return fallback;
             }
             String query = uri.getRawQuery();
