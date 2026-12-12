@@ -34,5 +34,12 @@ public class User {
 
     @Column(name = "custom_realm", length = 50)
     private String customRealm;
+    /** false = tài khoản bị khóa. NULL (dữ liệu cũ) được coi là đang hoạt động. */
+    @Column(name = "active")
+    private Boolean active = Boolean.TRUE;
+
+    public boolean isActive() {
+        return active == null || active;
+    }
     
 }

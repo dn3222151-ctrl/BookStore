@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.servlet.HandlerInterceptor;
+import com.example.bookstore.Repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
@@ -27,6 +29,8 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     private final AntPathMatcher matcher = new AntPathMatcher();
 
+    @Autowired
+    private UserRepository userRepository;
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
@@ -38,6 +42,20 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         User user = currentUser(request);
+        if (user != null) {
+            // Đọc lại từ DB: bị khóa hoặc đổi vai trò khi đang đăng nhập thì có hiệu lực ngay
+            User fresh = userRepository.findById(user.getId()).orElse(null);
+            if (fresh == null || !fresh.isActive()) {
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.removeAttribute("currentUser");
+                }
+                user = null;
+            } else {
+                request.getSession().setAttribute("currentUser", fresh);
+                user = fresh;
+            }
+        }
         boolean allowed = adminOnly
                 ? Role.hasRole(user, Role.ADMIN)
                 : Role.hasRole(user, Role.ADMIN, Role.STAFF);

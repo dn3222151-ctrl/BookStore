@@ -43,7 +43,7 @@ public class LoginController {
         synchronized (WebUtils.getSessionMutex(session)) {
             if (session.getAttribute("currentUser") instanceof User principal) {
                 User currentUser = userRepository.findById(principal.getId()).orElse(null);
-                if (currentUser != null) {
+                if (currentUser != null && currentUser.isActive()) {
                     return redirectAfterLogin(currentUser, session);
                 }
                 session.removeAttribute("currentUser");
